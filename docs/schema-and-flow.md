@@ -1,7 +1,7 @@
 # pwvault: What Is Stored, and How Each Command Works
 
 `pwvault` copies a saved password to your clipboard from a short code.
-Type `pwvault sap11`, enter your master password, paste.
+Type `pwvault gmail1`, enter your master password, paste.
 
 Based on `pwvault — Plan.md`.
 
@@ -35,11 +35,11 @@ There is no database. Everything lives in one encrypted file:
 This is what you see:
 
 ```
-SAP11
-  Username:  jgmayo
+GMAIL1
+  Username:  jane
   Password:  ************ (never printed, only copied)
-  Notes:     PRD client 300
-  Tags:      work, sap
+  Notes:     Main email
+  Tags:      personal, email
   Created:   2026-12-01
   Updated:   2026-12-01
 ```
@@ -49,7 +49,7 @@ Each entry has eight fields:
 | Field       | Filled by | Rules                                                                                   |
 | ----------- | --------- | --------------------------------------------------------------------------------------- |
 | `ID`        | pwvault   | Random unique id. Never shown, never typed.                                             |
-| `Code`      | you       | Your speed-dial key, like `SAP11`. Required, unique, kept exactly as typed.             |
+| `Code`      | you       | Your speed-dial key, like `GMAIL1`. Required, unique, kept exactly as typed.             |
 | `Username`  | you       | Optional.                                                                               |
 | `Password`  | you       | Required. Copied to the clipboard, never printed.                                       |
 | `Notes`     | you       | Optional free text.                                                                     |
@@ -65,11 +65,11 @@ Each entry has eight fields:
   "Entries": [
     {
       "ID": "6f1c2b0e-8a3d-4b57-9e0a-2d4f7c1a9b11",
-      "Code": "SAP11",
-      "Username": "jgmayo",
+      "Code": "GMAIL1",
+      "Username": "jane",
       "Password": "correct horse battery staple",
-      "Notes": "PRD client 300",
-      "Tags": ["work", "sap"],
+      "Notes": "Main email",
+      "Tags": ["personal", "email"],
       "CreatedAt": "2026-12-01T10:12:00Z",
       "UpdatedAt": "2026-12-01T10:12:00Z"
     }
@@ -93,14 +93,14 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 
 ### Code rules
 
-- `SAP11` and `sap11` are the same code, so you cannot add both.
+- `GMAIL1` and `gmail1` are the same code, so you cannot add both.
 - Stored as you typed it.
 - Permanent. There is no renumbering.
 - There is no separate name field. Make the code descriptive, or use notes.
 
 ### Tag rules
 
-- Typed as one quoted string: `"Work SAP"` is saved as `work`, `sap`.
+- Typed as one quoted string: `"Personal Email"` is saved as `personal`, `email`.
 - Lowercased, duplicates removed, no spaces inside a tag (use `remote-desktop`).
 - Filtering is AND: one tag shows every entry with it, more tags narrow the list.
 - `-t ""` clears all tags.
@@ -109,18 +109,18 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 
 Anywhere a command takes a code, pwvault tries these in order and stops at the first that matches:
 
-1. **Exact code.** `sap11` finds `SAP11`, ignoring case.
-2. **Partial match on the code.** `sap` finds `SAP11`, `SAP12`, `SAPQAS`.
+1. **Exact code.** `gmail1` finds `GMAIL1`, ignoring case.
+2. **Partial match on the code.** `gmail` finds `GMAIL1`, `GMAIL2`, `GMAIL3`.
    - One match: use it.
    - Several matches: show a numbered list and ask which one.
-   - No match: `no entry matches "sapp"`, nothing is copied.
+   - No match: `no entry matches "gmal"`, nothing is copied.
 
 ```
-$ pwvault sap
+$ pwvault gmail
 Master password: ********
-  1) SAP11   jgmayo    [work, sap]
-  2) SAP12   jgmayo    [work, sap]
-  3) SAPQAS  jgmayo_t  [work, sap]
+  1) GMAIL1  jane    [personal, email]
+  2) GMAIL2  jane    [personal, email]
+  3) GMAIL3  jane_w  [personal, email]
 Pick: 2
 ```
 
@@ -160,7 +160,7 @@ The swap step means a crash mid-save cannot damage the old vault.
 
 ---
 
-## 4. Daily use: `pwvault sap11`
+## 4. Daily use: `pwvault gmail1`
 
 ```
 Unlock
@@ -172,8 +172,8 @@ Find the entry (exact, then partial, then the picker)
 Copy the password with clip.exe
   |-- clip.exe missing --> error            (the password is never printed instead)
   v
-Show:  SAP11
-         Username: jgmayo
+Show:  GMAIL1
+         Username: jane
          Password: copied (clears in 30s)
   |
   v
@@ -188,10 +188,10 @@ Is the clipboard still your password?
 
 **Change the timer:**
 - Always: set `clear_seconds` in `config.json`.
-- One command: `pwvault sap11 --clear 10`.
+- One command: `pwvault gmail1 --clear 10`.
 - Ctrl+C after copying also clears the clipboard before exiting.
 
-### Username first: `pwvault sap11 -u`
+### Username first: `pwvault gmail1 -u`
 
 For login forms where you paste the username, then the password.
 
@@ -213,7 +213,7 @@ For login forms where you paste the username, then the password.
 | `pwvault ls [-t "tags"]`             | Table of code, username, tags, last updated. Optional tag filter. Never shows passwords.            | no             |
 | `pwvault show <code>`                | Every field except the password.                                                                    | no             |
 | `pwvault edit <code> [flags]`        | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes          |
-| `pwvault rm <code>`                  | Asks `Delete SAP12 (jgmayo)? [y/N]`. Only `y` deletes.                                              | yes            |
+| `pwvault rm <code>`                  | Asks `Delete GMAIL2 (jane)? [y/N]`. Only `y` deletes.                                              | yes            |
 | `pwvault passwd`                     | Asks for current and new master password, then re-encrypts the file.                                | re-encrypts    |
 
 ### Edit flags
@@ -232,10 +232,10 @@ Short flags cannot be joined: write `-p -t`, not `-pt`.
 Example:
 
 ```
-$ pwvault edit sap11 -t "work sap" -n "PRD client 300" -p
+$ pwvault edit gmail1 -t "personal email" -n "Main email" -p
 Master password: ********
 New password: ********
-Updated SAP11: password, notes, tags
+Updated GMAIL1: password, notes, tags
 ```
 
 ---

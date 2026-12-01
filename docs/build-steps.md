@@ -80,7 +80,7 @@ Working rule: do one baby step, review the result, then move to the next.
 | 0 | `go run .` prints "hello" in WSL |
 | 1 | `pwvault init` creates a file that `cat` shows as unreadable |
 | 2 | You can add 3 entries and list them filtered by tag |
-| 3 | `pwvault sap11` and a paste into SAP logon work end to end |
+| 3 | `pwvault gmail1` and a paste into the Gmail login work end to end |
 | 4 | The prompt returns instantly and the clipboard empties after the timeout, even if the terminal is closed early |
-| 5 | `pwvault edit sap11 -t "work sap" -p` changes only those fields and prints what changed |
+| 5 | `pwvault edit gmail1 -t "personal email" -p` changes only those fields and prints what changed |
 | 6 | A deliberately corrupted `vault.age` can be replaced by the latest backup and opened |
