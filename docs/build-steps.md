@@ -9,9 +9,9 @@ Working rule: do one baby step, review the result, then move to the next.
 
 ## Step 0: Setup
 
-- [ ] 0.1 Check whether Go is installed in Fedora (WSL)
-- [ ] 0.2 Install Go if it is not
-- [ ] 0.3 Run `go mod init` and add a `main.go` that prints "hello"
+- [x] 0.1 Check whether Go is installed in Fedora (WSL): go1.26.10
+- [x] 0.2 Install Go if it is not (not needed, already installed)
+- [x] 0.3 Run `go mod init` and add a `main.go` that prints "hello"
 - [ ] 0.4 Run it with `go run .`
 
 ## Step 1: Vault core
