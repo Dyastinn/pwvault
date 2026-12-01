@@ -46,7 +46,7 @@ Goal: save and load entries as readable JSON. No encryption, no commands yet.
   - Do: `os.WriteFile` to a test path, mode `0600`.
   - Why: this is "saving". The file mode keeps other users out.
   - Check: `cat` the file and read your fake entry in plain text.
-- [ ] 1.6 Read the file back
+- [x] 1.6 Read the file back
   - Do: `os.ReadFile`, then unmarshal.
   - Why: this is "loading".
   - Check: the program prints the entry it read from the file.
