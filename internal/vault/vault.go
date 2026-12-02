@@ -7,26 +7,22 @@ import (
 	"time"
 )
 
-// Entry is one saved account, looked up by its Code.
 type Entry struct {
-	ID        string // random uuid, set by Add, never shown or typed
-	Code      string // what you type, e.g. "GMAIL1"; unique ignoring case
+	ID        string // random uuid
+	Code      string
 	Username  string
-	Password  string // copied to the clipboard, never printed
+	Password  string
 	Notes     string
-	Tags      []string // lowercase, no duplicates, no spaces
+	Tags      []string
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
 
-// ParseTags turns text typed by a person, like "Work SAP", into a clean tag
-// list: split on spaces, lowercased, no duplicates, in first-seen order.
-// Empty text gives an empty list.
+// ParseTags splits text like "Work SAP" into lowercase tags with no duplicates.
 func ParseTags(text string) []string {
-	tags := []string{} // not nil, so it is stored as [] and not null
+	tags := []string{}
 	seen := make(map[string]bool)
 
-	// strings.Fields splits on any run of whitespace and drops empty pieces.
 	for _, word := range strings.Fields(text) {
 		tag := strings.ToLower(word)
 		if seen[tag] {
