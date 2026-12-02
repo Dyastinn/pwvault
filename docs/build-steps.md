@@ -54,11 +54,11 @@ Goal: save and load entries as readable JSON. No encryption, no commands yet.
   - Do: save and load a `[]Entry` (a list) instead of one entry.
   - Why: the vault holds many accounts, not one.
   - Check: save three entries, load them, print three.
-- [ ] 1.8 Move the code into `internal/vault` as `Save` and `Load`
+- [x] 1.8 Move the code into `internal/vault` as `Save` and `Load`
   - Do: `Save(path, entries) error` and `Load(path) ([]Entry, error)`.
   - Why: `main` should only talk to the user. File work belongs in the core package.
   - Check: `main.go` calls `vault.Save` and `vault.Load` and still works.
-- [ ] 1.9 Test the round trip
+- [x] 1.9 Test the round trip
   - Do: a test that saves to `t.TempDir()`, loads, and compares.
   - Why: a test checks it for you every time, so later changes cannot break it silently.
   - Check: `go test ./...` passes.
