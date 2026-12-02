@@ -71,7 +71,7 @@ Goal: save and load entries as readable JSON. No encryption, no commands yet.
 
 Goal: the same Save and Load, but the file on disk is unreadable.
 
-- [ ] 2.1 Encrypt and decrypt a string in a throwaway program
+- [x] 2.1 Encrypt and decrypt a string in a throwaway program
   - Do: use `age` with a scrypt recipient. Encrypt "hello" with a password, decrypt it back.
   - Why: learn the encryption library on its own, with nothing else in the way.
   - Check: the printed result is "hello" again.

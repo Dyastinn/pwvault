@@ -2,7 +2,6 @@ package main
 
 import (
 	"fmt"
-	"log"
 	"os"
 	"path/filepath"
 	"time"
@@ -11,10 +10,16 @@ import (
 )
 
 func main() {
-	now := time.Now()
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
 
-	// A []vault.Entry is a slice: an ordered list that can grow. The vault
-	// holds many accounts, so the file stores a list, not one entry.
+// run does the work and returns an error instead of exiting, so deferred
+// cleanup always runs. Only main decides the exit code.
+func run() error {
+	now := time.Now()
 	entries := []vault.Entry{
 		{
 			ID: "fake-id-1", Code: "GMAIL1", Username: "jane",
@@ -33,24 +38,21 @@ func main() {
 		},
 	}
 
-	// main only talks to the user. The file work lives in the vault package.
 	path := filepath.Join(os.TempDir(), "pwvault-test.json")
 	if err := vault.Save(path, entries); err != nil {
-		log.Fatal(err)
+		return err
 	}
-	// defer runs this line when main finishes, so the test file is always
-	// cleaned up, even if a later step fails.
-	defer os.Remove(path)
+	defer os.Remove(path) // remove the test file when run returns
 	fmt.Println("saved", len(entries), "entries to:", path)
 
 	loaded, err := vault.Load(path)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 
-	// range walks the list: i is the position, e is a copy of that entry.
 	fmt.Println("--- loaded", len(loaded), "entries ---")
 	for i, e := range loaded {
 		fmt.Printf("%d) %-7s %-9s %v\n", i+1, e.Code, e.Username, e.Tags)
 	}
+	return nil
 }
