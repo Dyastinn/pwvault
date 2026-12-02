@@ -26,7 +26,7 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 
 - Two packages: `main` (CLI) and `internal/vault` (core). No `utils` or `common` package.
 - `vault` never prints, prompts or exits. Only `main` prints to stderr and picks exit codes.
-- Return errors, wrap with `%w`, lowercase error strings. Sentinel errors: `ErrNotFound`, `ErrDuplicateCode`, `ErrWrongPassword`, `ErrNoVault`.
+- Return errors, wrap with `%w`, lowercase error strings. Sentinel errors: `ErrNotFound`, `ErrDuplicateCode`, `ErrWrongPassword`.
 - No mutable globals. Interfaces are defined where they are consumed.
 - Dependencies: `filippo.io/age`, `golang.org/x/term`, `github.com/google/uuid`. Everything else stdlib.
 - `gofmt` always. `go vet ./...` and `staticcheck ./...` clean.
