@@ -50,7 +50,7 @@ Goal: save and load entries as readable JSON. No encryption, no commands yet.
   - Do: `os.ReadFile`, then unmarshal.
   - Why: this is "loading".
   - Check: the program prints the entry it read from the file.
-- [ ] 1.7 Handle many entries
+- [x] 1.7 Handle many entries
   - Do: save and load a `[]Entry` (a list) instead of one entry.
   - Why: the vault holds many accounts, not one.
   - Check: save three entries, load them, print three.

@@ -12,64 +12,55 @@ import (
 )
 
 func main() {
-	e := vault.Entry{
-		ID:        "fake-id-1",
-		Code:      "GMAIL1",
-		Username:  "jane",
-		Password:  "not-a-real-password",
-		Notes:     "Main email",
-		Tags:      []string{"personal", "email"},
-		CreatedAt: time.Now(),
-		UpdatedAt: time.Now(),
+	now := time.Now()
+
+	// A []vault.Entry is a slice: an ordered list that can grow. The vault
+	// holds many accounts, so the file now stores a list, not one entry.
+	entries := []vault.Entry{
+		{
+			ID: "fake-id-1", Code: "GMAIL1", Username: "jane",
+			Password: "not-a-real-password", Notes: "Main email",
+			Tags: []string{"personal", "email"}, CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "fake-id-2", Code: "GMAIL2", Username: "jane",
+			Password: "not-a-real-password", Notes: "Spare email",
+			Tags: []string{"personal", "email"}, CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "fake-id-3", Code: "FB1", Username: "jane.doe",
+			Password: "not-a-real-password", Notes: "Facebook",
+			Tags: []string{"personal", "social"}, CreatedAt: now, UpdatedAt: now,
+		},
 	}
 
-	// Entry -> JSON bytes
-	data, err := json.MarshalIndent(e, "", "  ")
+	// List -> JSON bytes. The JSON is now an array: [ {...}, {...}, {...} ].
+	data, err := json.MarshalIndent(entries, "", "  ")
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	// JSON bytes -> a new Entry
-	var back vault.Entry
-	if err := json.Unmarshal(data, &back); err != nil {
-		log.Fatal(err)
-	}
-
-	// Save the JSON bytes to a file.
-	//
-	// The last argument is the file permission, written in octal (the 0o prefix).
-	// Three digits: owner, group, everyone else. Each digit adds up:
-	//   4 = read, 2 = write, 1 = run (execute)
-	//
-	//   0o600  rw-------  owner reads and writes; nobody else (used for the vault)
-	//   0o644  rw-r--r--  owner reads and writes; everyone else reads
-	//   0o400  r--------  owner reads only
-	//   0o700  rwx------  owner reads, writes and runs (used for the directory)
-	//   0o755  rwxr-xr-x  owner all; everyone else reads and runs
-	//   0o666  rw-rw-rw-  everyone reads and writes (never use for secrets)
-	//
-	// Docs:
-	//   os.WriteFile  https://pkg.go.dev/os#WriteFile
-	//   os.FileMode   https://pkg.go.dev/os#FileMode
-	//   0o literals   https://go.dev/ref/spec#Integer_literals
+	// Save the JSON bytes to a file. 0o600 means owner can read and write,
+	// nobody else can (the same mode the real vault will use).
 	path := filepath.Join(os.TempDir(), "pwvault-test.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("--- file ---")
-	fmt.Println("saved to:", path)
+	fmt.Println("saved", len(entries), "entries to:", path)
 
-	// Read the file back and turn it into an Entry again.
+	// Read the file back into a new list.
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		log.Fatal(err)
 	}
-	var loaded vault.Entry
+	var loaded []vault.Entry
 	if err := json.Unmarshal(raw, &loaded); err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println("--- loaded from file ---")
-	fmt.Println("Code:", loaded.Code)
-	fmt.Println("Username:", loaded.Username)
-	fmt.Println("Tags:", loaded.Tags)
+
+	// range walks the list: i is the position, e is a copy of that entry.
+	fmt.Println("--- loaded", len(loaded), "entries ---")
+	for i, e := range loaded {
+		fmt.Printf("%d) %-7s %-9s %v\n", i+1, e.Code, e.Username, e.Tags)
+	}
 }
