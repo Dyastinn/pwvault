@@ -38,6 +38,9 @@ func main() {
 	if err := vault.Save(path, entries); err != nil {
 		log.Fatal(err)
 	}
+	// defer runs this line when main finishes, so the test file is always
+	// cleaned up, even if a later step fails.
+	defer os.Remove(path)
 	fmt.Println("saved", len(entries), "entries to:", path)
 
 	loaded, err := vault.Load(path)

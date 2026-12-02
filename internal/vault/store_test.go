@@ -1,6 +1,8 @@
 package vault
 
 import (
+	"errors"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -44,5 +46,35 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	// reflect.DeepEqual compares everything inside, including slices.
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("round trip changed the entries\n got: %+v\nwant: %+v", got, want)
+	}
+}
+
+// TestLoadMissingFile checks that a file that does not exist gives ErrNoVault.
+func TestLoadMissingFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "does-not-exist.json")
+
+	_, err := Load(path)
+
+	// errors.Is(err, ErrNoVault) is true when err is ErrNoVault, or wraps it.
+	if !errors.Is(err, ErrNoVault) {
+		t.Errorf("Load of a missing file: got %v, want ErrNoVault", err)
+	}
+}
+
+// TestLoadBrokenFile checks that a file that exists but is not valid gives an
+// error that is NOT ErrNoVault. "Missing" and "broken" must stay different.
+func TestLoadBrokenFile(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "broken.json")
+	if err := os.WriteFile(path, []byte("this is not json"), 0o600); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	_, err := Load(path)
+
+	if err == nil {
+		t.Fatal("Load of a broken file: got no error, want one")
+	}
+	if errors.Is(err, ErrNoVault) {
+		t.Errorf("Load of a broken file returned ErrNoVault, want a different error")
 	}
 }

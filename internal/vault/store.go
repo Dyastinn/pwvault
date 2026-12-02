@@ -2,6 +2,7 @@ package vault
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 )
@@ -49,6 +50,11 @@ func Save(path string, entries []Entry) error {
 func Load(path string) ([]Entry, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
+		// errors.Is looks through wrapped errors. os.ErrNotExist means the
+		// file is missing, which is different from a file we could not read.
+		if errors.Is(err, os.ErrNotExist) {
+			return nil, ErrNoVault
+		}
 		return nil, fmt.Errorf("read %s: %w", path, err)
 	}
 

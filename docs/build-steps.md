@@ -62,7 +62,7 @@ Goal: save and load entries as readable JSON. No encryption, no commands yet.
   - Do: a test that saves to `t.TempDir()`, loads, and compares.
   - Why: a test checks it for you every time, so later changes cannot break it silently.
   - Check: `go test ./...` passes.
-- [ ] 1.10 Add `ErrNoVault`
+- [x] 1.10 Add `ErrNoVault`
   - Do: `Load` returns `ErrNoVault` when the file does not exist. Test it.
   - Why: "no file yet" is different from "file is broken". The CLI needs to tell them apart.
   - Check: the test passes. `errors.Is(err, ErrNoVault)` is true.
