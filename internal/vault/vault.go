@@ -3,8 +3,10 @@
 package vault
 
 import (
+	"fmt"
 	"strings"
 	"time"
+	"unicode"
 )
 
 type Entry struct {
@@ -18,12 +20,17 @@ type Entry struct {
 	UpdatedAt time.Time
 }
 
-// ParseTags splits text like "Work SAP" into lowercase tags with no duplicates.
-func ParseTags(text string) []string {
-	tags := []string{}
+// ParseTags splits text like "Work SAP" on spaces into lowercase tags with no
+// duplicates. A tag may hold only letters, digits, - and _; any other
+// character is an error that names the tag.
+func ParseTags(text string) ([]string, error) {
+	tags := []string{} // not nil, so it is stored as [] and not null
 	seen := make(map[string]bool)
 
 	for _, word := range strings.Fields(text) {
+		if strings.IndexFunc(word, isBadTagRune) >= 0 {
+			return nil, fmt.Errorf("invalid tag %q: use letters, digits, - or _", word)
+		}
 		tag := strings.ToLower(word)
 		if seen[tag] {
 			continue
@@ -31,5 +38,10 @@ func ParseTags(text string) []string {
 		seen[tag] = true
 		tags = append(tags, tag)
 	}
-	return tags
+	return tags, nil
+}
+
+// isBadTagRune reports whether r is not allowed inside a tag.
+func isBadTagRune(r rune) bool {
+	return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '-' && r != '_'
 }

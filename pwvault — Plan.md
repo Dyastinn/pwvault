@@ -172,6 +172,7 @@ Core operations on `*Vault`, each returning an error instead of printing:
 
 - Entered as one quoted string, split on spaces: `"Work SAP"` becomes `["work", "sap"]`.
 - Lowercased and deduplicated; a tag cannot contain a space (use `remote-desktop`).
+- Only letters, digits, `-` and `_` are allowed; anything else is rejected with an error naming the tag.
 - `-t ""` clears all tags.
 - Search is AND: one tag shows every entry with it; more tags narrow.
 

@@ -102,6 +102,7 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 
 - Typed as one quoted string: `"Personal Email"` is saved as `personal`, `email`.
 - Lowercased, duplicates removed, no spaces inside a tag (use `remote-desktop`).
+- A tag may hold only letters, digits, `-` and `_`. Anything else (commas, `#`, `/`) is rejected with an error naming the tag.
 - Filtering is AND: one tag shows every entry with it, more tags narrow the list.
 - `-t ""` clears all tags.
 
