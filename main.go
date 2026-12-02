@@ -40,8 +40,36 @@ func main() {
 		log.Fatal(err)
 	}
 
-	// Save the JSON bytes to a file. 0o600 means owner can read and write,
-	// nobody else can (the same mode the real vault will use).
+	// Save the JSON bytes to a file.
+	//
+	// os.WriteFile(path, data, 0o600) takes three things: where to write,
+	// what to write, and who is allowed to use the file.
+	//
+	// The last one is the permission, written in octal (the 0o prefix).
+	// It has three digits: owner, group, everyone else.
+	// Each digit is the sum of: 4 = read, 2 = write, 1 = run (execute).
+	//
+	// Common modes (owner, group, everyone else):
+	//
+	//   Mode   Letters     Who can do what
+	//   0o600  rw-------   owner reads and writes, nobody else (the vault file)
+	//   0o400  r--------   owner reads only
+	//   0o200  -w-------   owner writes only (rare)
+	//   0o640  rw-r-----   owner reads and writes, group reads
+	//   0o660  rw-rw----   owner and group read and write
+	//   0o644  rw-r--r--   owner reads and writes, everyone else reads (normal files)
+	//   0o444  r--r--r--   everyone reads, nobody writes (read-only file)
+	//   0o666  rw-rw-rw-   everyone reads and writes (never use for secrets)
+	//   0o700  rwx------   owner reads, writes and runs (the vault directory)
+	//   0o750  rwxr-x---   owner all, group reads and runs
+	//   0o755  rwxr-xr-x   owner all, everyone else reads and runs (programs, normal folders)
+	//   0o777  rwxrwxrwx   everyone can do everything (never use)
+	//
+	// So 0o600 reads as: owner 6 (4+2 = read+write), group 0, others 0.
+	//
+	// Docs: https://pkg.go.dev/os#WriteFile
+	//       https://pkg.go.dev/os#FileMode
+	//       https://go.dev/ref/spec#Integer_literals
 	path := filepath.Join(os.TempDir(), "pwvault-test.json")
 	if err := os.WriteFile(path, data, 0o600); err != nil {
 		log.Fatal(err)
