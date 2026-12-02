@@ -112,6 +112,11 @@ func decrypt(password string, data []byte) ([]byte, error) {
 
 	r, err := age.Decrypt(bytes.NewReader(data), identity)
 	if err != nil {
+		// age wraps ErrIncorrectIdentity inside its error when no password
+		// matched. errors.Is looks through the wrapping to find it.
+		if errors.Is(err, age.ErrIncorrectIdentity) {
+			return nil, ErrWrongPassword
+		}
 		return nil, err
 	}
 	return io.ReadAll(r)

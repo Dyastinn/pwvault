@@ -45,7 +45,7 @@ func run() error {
 	if err := vault.Save(path, password, entries); err != nil {
 		return err
 	}
-	defer os.Remove(path) // remove the test file when run returns
+	// defer os.Remove(path) // remove the test file when run returns
 	fmt.Println("saved", len(entries), "entries to:", path)
 
 	loaded, err := vault.Load(path, password)

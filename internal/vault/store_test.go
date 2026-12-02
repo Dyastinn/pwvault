@@ -104,3 +104,18 @@ func TestSaveIsEncrypted(t *testing.T) {
 		}
 	}
 }
+
+// TestLoadWrongPassword checks that a good file opened with the wrong password
+// gives ErrWrongPassword, not a generic error.
+func TestLoadWrongPassword(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault-test.age")
+	if err := Save(path, testPassword, []Entry{{Code: "GMAIL1"}}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	_, err := Load(path, "a-different-fake-password")
+
+	if !errors.Is(err, ErrWrongPassword) {
+		t.Errorf("Load with wrong password: got %v, want ErrWrongPassword", err)
+	}
+}

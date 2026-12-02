@@ -79,7 +79,7 @@ Goal: the same Save and Load, but the file on disk is unreadable.
   - Do: `Save` and `Load` take a password. Encrypt after marshal, decrypt before unmarshal. Switch `Save` from `json.MarshalIndent` to plain `json.Marshal`: nobody reads the file now, so the pretty version is not needed.
   - Why: the readable JSON from Step 1 now never touches the disk.
   - Check: `cat` the file and see noise. `Load` with the password still works.
-- [ ] 2.3 Add `ErrWrongPassword`
+- [x] 2.3 Add `ErrWrongPassword`
   - Do: map age's decrypt failure to it. Test with a wrong password.
   - Why: "wrong password" needs its own message, separate from "file damaged".
   - Check: the test passes.
