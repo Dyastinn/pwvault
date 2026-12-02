@@ -75,7 +75,7 @@ Goal: the same Save and Load, but the file on disk is unreadable.
   - Do: use `age` with a scrypt recipient. Encrypt "hello" with a password, decrypt it back.
   - Why: learn the encryption library on its own, with nothing else in the way.
   - Check: the printed result is "hello" again.
-- [ ] 2.2 Encrypt the JSON inside `Save`, decrypt inside `Load`
+- [x] 2.2 Encrypt the JSON inside `Save`, decrypt inside `Load`
   - Do: `Save` and `Load` take a password. Encrypt after marshal, decrypt before unmarshal. Switch `Save` from `json.MarshalIndent` to plain `json.Marshal`: nobody reads the file now, so the pretty version is not needed.
   - Why: the readable JSON from Step 1 now never touches the disk.
   - Check: `cat` the file and see noise. `Load` with the password still works.

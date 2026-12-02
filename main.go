@@ -38,14 +38,17 @@ func run() error {
 		},
 	}
 
+	// Fake password for this demo only. The real prompt comes in step 2.5.
+	password := "demo-only-password"
+
 	path := filepath.Join(os.TempDir(), "pwvault-test.json")
-	if err := vault.Save(path, entries); err != nil {
+	if err := vault.Save(path, password, entries); err != nil {
 		return err
 	}
 	defer os.Remove(path) // remove the test file when run returns
 	fmt.Println("saved", len(entries), "entries to:", path)
 
-	loaded, err := vault.Load(path)
+	loaded, err := vault.Load(path, password)
 	if err != nil {
 		return err
 	}

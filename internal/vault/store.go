@@ -1,16 +1,27 @@
 package vault
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
+
+	"filippo.io/age"
 )
 
-func Save(path string, entries []Entry) error {
-	data, err := json.MarshalIndent(entries, "", "  ")
+// Save encodes entries as JSON, encrypts them with password, and writes the
+// result to path. The readable JSON never touches the disk.
+func Save(path, password string, entries []Entry) error {
+	data, err := json.Marshal(entries)
 	if err != nil {
 		return fmt.Errorf("encode entries: %w", err)
+	}
+
+	encrypted, err := encrypt(password, data)
+	if err != nil {
+		return fmt.Errorf("encrypt entries: %w", err)
 	}
 
 	// os.WriteFile(path, data, 0o600) takes three things: where to write,
@@ -41,13 +52,15 @@ func Save(path string, entries []Entry) error {
 	// Docs: https://pkg.go.dev/os#WriteFile
 	//       https://pkg.go.dev/os#FileMode
 	//       https://go.dev/ref/spec#Integer_literals
-	if err := os.WriteFile(path, data, 0o600); err != nil {
+	if err := os.WriteFile(path, encrypted, 0o600); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
 }
 
-func Load(path string) ([]Entry, error) {
+// Load reads the file at path, decrypts it with password, and decodes the
+// entries. A missing file returns an error wrapping ErrNoVault.
+func Load(path, password string) ([]Entry, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		// A missing file becomes ErrNoVault; other failures pass through.
@@ -57,9 +70,49 @@ func Load(path string) ([]Entry, error) {
 		return nil, fmt.Errorf("load vault: %w", err)
 	}
 
+	decrypted, err := decrypt(password, raw)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt vault: %w", err)
+	}
+
 	var entries []Entry
-	if err := json.Unmarshal(raw, &entries); err != nil {
+	if err := json.Unmarshal(decrypted, &entries); err != nil {
 		return nil, fmt.Errorf("load vault: %w", err)
 	}
 	return entries, nil
+}
+
+// encrypt locks data with a password.
+func encrypt(password string, data []byte) ([]byte, error) {
+	recipient, err := age.NewScryptRecipient(password)
+	if err != nil {
+		return nil, err
+	}
+
+	var out bytes.Buffer
+	w, err := age.Encrypt(&out, recipient)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := w.Write(data); err != nil {
+		return nil, err
+	}
+	if err := w.Close(); err != nil { // Close finishes the encryption
+		return nil, err
+	}
+	return out.Bytes(), nil
+}
+
+// decrypt unlocks data with the same password.
+func decrypt(password string, data []byte) ([]byte, error) {
+	identity, err := age.NewScryptIdentity(password)
+	if err != nil {
+		return nil, err
+	}
+
+	r, err := age.Decrypt(bytes.NewReader(data), identity)
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(r)
 }

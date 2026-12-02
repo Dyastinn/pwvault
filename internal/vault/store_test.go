@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"bytes"
 	"errors"
 	"os"
 	"path/filepath"
@@ -8,6 +9,9 @@ import (
 	"testing"
 	"time"
 )
+
+// testPassword is a fake password used only by tests.
+const testPassword = "fake-test-password"
 
 // TestSaveLoadRoundTrip saves entries, loads them back, and checks that
 // what came out is exactly what went in.
@@ -33,11 +37,11 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		},
 	}
 
-	if err := Save(path, want); err != nil {
+	if err := Save(path, testPassword, want); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
-	got, err := Load(path)
+	got, err := Load(path, testPassword)
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
@@ -53,7 +57,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 func TestLoadMissingFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "does-not-exist.json")
 
-	_, err := Load(path)
+	_, err := Load(path, testPassword)
 
 	// errors.Is(err, ErrNoVault) is true when err is ErrNoVault, or wraps it.
 	if !errors.Is(err, ErrNoVault) {
@@ -69,12 +73,34 @@ func TestLoadBrokenFile(t *testing.T) {
 		t.Fatalf("setup: %v", err)
 	}
 
-	_, err := Load(path)
+	_, err := Load(path, testPassword)
 
 	if err == nil {
 		t.Fatal("Load of a broken file: got no error, want one")
 	}
 	if errors.Is(err, ErrNoVault) {
 		t.Errorf("Load of a broken file returned ErrNoVault, want a different error")
+	}
+}
+
+// TestSaveIsEncrypted checks that the file on disk does not contain the
+// readable entry data.
+func TestSaveIsEncrypted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault-test.age")
+	entries := []Entry{{Code: "GMAIL1", Password: "not-a-real-password"}}
+
+	if err := Save(path, testPassword, entries); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read file: %v", err)
+	}
+	// bytes.Contains reports whether one byte slice appears inside another.
+	for _, secret := range []string{"GMAIL1", "not-a-real-password"} {
+		if bytes.Contains(raw, []byte(secret)) {
+			t.Errorf("file contains %q in plain text", secret)
+		}
 	}
 }
