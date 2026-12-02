@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"filippo.io/age"
 )
@@ -24,35 +25,7 @@ func Save(path, password string, entries []Entry) error {
 		return fmt.Errorf("encrypt entries: %w", err)
 	}
 
-	// os.WriteFile(path, data, 0o600) takes three things: where to write,
-	// what to write, and who is allowed to use the file.
-	//
-	// The last one is the permission, written in octal (the 0o prefix).
-	// It has three digits: owner, group, everyone else.
-	// Each digit is the sum of: 4 = read, 2 = write, 1 = run (execute).
-	//
-	// Common modes (owner, group, everyone else):
-	//
-	//   Mode   Letters     Who can do what
-	//   0o600  rw-------   owner reads and writes, nobody else (the vault file)
-	//   0o400  r--------   owner reads only
-	//   0o200  -w-------   owner writes only (rare)
-	//   0o640  rw-r-----   owner reads and writes, group reads
-	//   0o660  rw-rw----   owner and group read and write
-	//   0o644  rw-r--r--   owner reads and writes, everyone else reads (normal files)
-	//   0o444  r--r--r--   everyone reads, nobody writes (read-only file)
-	//   0o666  rw-rw-rw-   everyone reads and writes (never use for secrets)
-	//   0o700  rwx------   owner reads, writes and runs (the vault directory)
-	//   0o750  rwxr-x---   owner all, group reads and runs
-	//   0o755  rwxr-xr-x   owner all, everyone else reads and runs (programs, normal folders)
-	//   0o777  rwxrwxrwx   everyone can do everything (never use)
-	//
-	// So 0o600 reads as: owner 6 (4+2 = read+write), group 0, others 0.
-	//
-	// Docs: https://pkg.go.dev/os#WriteFile
-	//       https://pkg.go.dev/os#FileMode
-	//       https://go.dev/ref/spec#Integer_literals
-	if err := os.WriteFile(path, encrypted, 0o600); err != nil {
+	if err := writeAtomic(path, encrypted); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
@@ -120,4 +93,61 @@ func decrypt(password string, data []byte) ([]byte, error) {
 		return nil, err
 	}
 	return io.ReadAll(r)
+}
+
+// writeAtomic replaces the file at path with data so that a crash can never
+// leave a half-written vault. It writes to a temp file in the same folder,
+// flushes it to disk, then renames it over the real file. A rename is
+// all-or-nothing: path holds either the whole old file or the whole new one.
+//
+// The temp file must be in the same folder: a rename cannot cross filesystems.
+//
+// Permissions are octal numbers (the 0o prefix) with three digits: owner,
+// group, everyone else. Each digit is the sum of 4 = read, 2 = write,
+// 1 = run (execute).
+//
+//	Mode   Letters     Who can do what
+//	0o600  rw-------   owner reads and writes, nobody else (the vault file)
+//	0o400  r--------   owner reads only
+//	0o640  rw-r-----   owner reads and writes, group reads
+//	0o644  rw-r--r--   owner reads and writes, everyone else reads (normal files)
+//	0o666  rw-rw-rw-   everyone reads and writes (never use for secrets)
+//	0o700  rwx------   owner reads, writes and runs (the vault directory)
+//	0o755  rwxr-xr-x   owner all, everyone else reads and runs (normal folders)
+//	0o777  rwxrwxrwx   everyone can do everything (never use)
+//
+// So 0o600 reads as: owner 6 (4+2 = read+write), group 0, others 0.
+//
+// Docs: https://pkg.go.dev/os#CreateTemp
+//
+//	https://pkg.go.dev/os#Rename
+//	https://pkg.go.dev/os#FileMode
+func writeAtomic(path string, data []byte) (err error) {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+
+	tmp, err := os.CreateTemp(dir, ".vault-*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			tmp.Close()
+			os.Remove(tmp.Name())
+		}
+	}()
+
+	if _, err := tmp.Write(data); err != nil {
+		return err
+	}
+
+	if err := tmp.Sync(); err != nil {
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }

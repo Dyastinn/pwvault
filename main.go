@@ -1,16 +1,16 @@
 package main
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
 
 func main() {
-	if err := run(); err != nil {
+	if err := run(os.Args[1:]); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}
@@ -18,44 +18,62 @@ func main() {
 
 // run does the work and returns an error instead of exiting, so deferred
 // cleanup always runs. Only main decides the exit code.
-func run() error {
-	now := time.Now()
-	entries := []vault.Entry{
-		{
-			ID: "fake-id-1", Code: "GMAIL1", Username: "jane",
-			Password: "not-a-real-password", Notes: "Main email",
-			Tags: []string{"personal", "email"}, CreatedAt: now, UpdatedAt: now,
-		},
-		{
-			ID: "fake-id-2", Code: "GMAIL2", Username: "jane",
-			Password: "not-a-real-password", Notes: "Spare email",
-			Tags: []string{"personal", "email"}, CreatedAt: now, UpdatedAt: now,
-		},
-		{
-			ID: "fake-id-3", Code: "FB1", Username: "jane.doe",
-			Password: "not-a-real-password", Notes: "Facebook",
-			Tags: []string{"personal", "social"}, CreatedAt: now, UpdatedAt: now,
-		},
+func run(args []string) error {
+	if len(args) == 0 {
+		return errors.New("usage: pwvault init")
 	}
 
-	// Fake password for this demo only. The real prompt comes in step 2.5.
-	password := "demo-only-password"
-
-	path := filepath.Join(os.TempDir(), "pwvault-test.json")
-	if err := vault.Save(path, password, entries); err != nil {
-		return err
+	switch args[0] {
+	case "init":
+		return cmdInit()
+	default:
+		return fmt.Errorf("unknown command %q", args[0])
 	}
-	// defer os.Remove(path) // remove the test file when run returns
-	fmt.Println("saved", len(entries), "entries to:", path)
+}
 
-	loaded, err := vault.Load(path, password)
+// vaultPath returns where the vault file lives: ~/.pwvault/vault.age.
+func vaultPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("find home folder: %w", err)
+	}
+	return filepath.Join(home, ".pwvault", "vault.age"), nil
+}
+
+// cmdInit creates a new, empty vault. It refuses if one already exists.
+func cmdInit() error {
+	path, err := vaultPath()
 	if err != nil {
 		return err
 	}
 
-	fmt.Println("--- loaded", len(loaded), "entries ---")
-	for i, e := range loaded {
-		fmt.Printf("%d) %-7s %-9s %v\n", i+1, e.Code, e.Username, e.Tags)
+	_, err = os.Stat(path)
+	if err == nil {
+		return fmt.Errorf("a vault already exists at %s", path)
 	}
+	// exclude file not found error.
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("check vault: %w", err)
+	}
+
+	password, err := promptPassword("New master password: ")
+	if err != nil {
+		return err
+	}
+	if password == "" {
+		return errors.New("password cannot be empty")
+	}
+	again, err := promptPassword("Repeat master password: ")
+	if err != nil {
+		return err
+	}
+	if password != again {
+		return errors.New("passwords do not match")
+	}
+
+	if err := vault.Save(path, password, []vault.Entry{}); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "vault created at", path)
 	return nil
 }

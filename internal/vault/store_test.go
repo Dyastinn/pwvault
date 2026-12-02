@@ -119,3 +119,53 @@ func TestLoadWrongPassword(t *testing.T) {
 		t.Errorf("Load with wrong password: got %v, want ErrWrongPassword", err)
 	}
 }
+
+// TestSaveLeavesNoTempFile checks that after a save the folder holds only the
+// vault itself, and that a second save replaces the first.
+func TestSaveLeavesNoTempFile(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "vault.age")
+
+	for _, code := range []string{"GMAIL1", "FB1"} {
+		if err := Save(path, testPassword, []Entry{{Code: code}}); err != nil {
+			t.Fatalf("Save %s: %v", code, err)
+		}
+	}
+
+	// os.ReadDir lists the files in a folder.
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatalf("read dir: %v", err)
+	}
+	if len(files) != 1 || files[0].Name() != "vault.age" {
+		t.Errorf("folder holds %d files, want only vault.age", len(files))
+	}
+
+	got, err := Load(path, testPassword)
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if len(got) != 1 || got[0].Code != "FB1" {
+		t.Errorf("second save did not replace the first: got %+v", got)
+	}
+}
+
+// TestSavePermissions checks the file is 0600 and a new folder is 0700.
+func TestSavePermissions(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "newfolder") // does not exist yet
+	path := filepath.Join(dir, "vault.age")
+
+	if err := Save(path, testPassword, nil); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+
+	for p, want := range map[string]os.FileMode{path: 0o600, dir: 0o700} {
+		info, err := os.Stat(p)
+		if err != nil {
+			t.Fatalf("stat %s: %v", p, err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("%s: mode %o, want %o", p, got, want)
+		}
+	}
+}

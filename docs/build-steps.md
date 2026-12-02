@@ -83,15 +83,15 @@ Goal: the same Save and Load, but the file on disk is unreadable.
   - Do: map age's decrypt failure to it. Test with a wrong password.
   - Why: "wrong password" needs its own message, separate from "file damaged".
   - Check: the test passes.
-- [ ] 2.4 Make saving atomic
+- [x] 2.4 Make saving atomic
   - Do: write to a temp file in the same folder, then `os.Rename`. Directory `0700`.
   - Why: a crash in the middle of a save must never destroy the old vault.
   - Check: the tests still pass. No `.tmp` file is left behind.
-- [ ] 2.5 Add the hidden password prompt
+- [x] 2.5 Add the hidden password prompt
   - Do: read a password with `term.ReadPassword`.
   - Why: typing it on screen or passing it as an argument would leak it.
   - Check: you type and nothing shows.
-- [ ] 2.6 Add `pwvault init`
+- [x] 2.6 Add `pwvault init`
   - Do: ask for a new master password twice, create the vault, refuse if one exists.
   - Why: the first real command. It joins everything so far.
   - Check: run `init`, then `cat ~/.pwvault/vault.age`: unreadable.
@@ -100,7 +100,7 @@ Goal: the same Save and Load, but the file on disk is unreadable.
 
 Goal: use the vault from the command line.
 
-- [ ] 3.1 Parse tags with a table-driven test
+- [x] 3.1 Parse tags with a table-driven test
   - Do: `"Work SAP"` becomes `work`, `sap`. Lowercase, no duplicates.
   - Why: tags typed by a person are messy. One clean form makes filtering reliable.
   - Check: the test table passes.
