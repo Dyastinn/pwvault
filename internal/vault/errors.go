@@ -2,6 +2,6 @@ package vault
 
 import "errors"
 
-// ErrNoVault means there is no vault file at the given path yet.
+// ErrNoVault means the vault file does not exist yet.
 // The CLI uses it to tell "run pwvault init" apart from a broken file.
 var ErrNoVault = errors.New("no vault found")

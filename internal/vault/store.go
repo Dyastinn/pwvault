@@ -50,17 +50,16 @@ func Save(path string, entries []Entry) error {
 func Load(path string) ([]Entry, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		// errors.Is looks through wrapped errors. os.ErrNotExist means the
-		// file is missing, which is different from a file we could not read.
+		// A missing file becomes ErrNoVault; other failures pass through.
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, ErrNoVault
+			err = ErrNoVault
 		}
-		return nil, fmt.Errorf("read %s: %w", path, err)
+		return nil, fmt.Errorf("load vault: %w", err)
 	}
 
 	var entries []Entry
 	if err := json.Unmarshal(raw, &entries); err != nil {
-		return nil, fmt.Errorf("decode entries: %w", err)
+		return nil, fmt.Errorf("load vault: %w", err)
 	}
 	return entries, nil
 }
