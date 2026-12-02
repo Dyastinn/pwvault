@@ -1,9 +1,11 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
 	"golang.org/x/term"
 )
@@ -24,4 +26,21 @@ func promptPassword(prompt string) (string, error) {
 		return "", fmt.Errorf("read password: %w", err)
 	}
 	return string(pw), nil
+}
+
+// promptLine shows prompt on stderr and reads one visible line from r,
+// without the trailing newline or surrounding spaces. Pass the same r to every
+// prompt in one command: a bufio.Reader reads ahead, so a new one per prompt
+// could swallow the next answer.
+func promptLine(r *bufio.Reader, prompt string) (string, error) {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return "", errors.New("prompt needs a terminal")
+	}
+
+	fmt.Fprint(os.Stderr, prompt)
+	line, err := r.ReadString('\n')
+	if err != nil {
+		return "", fmt.Errorf("read answer: %w", err)
+	}
+	return strings.TrimSpace(line), nil
 }

@@ -95,6 +95,10 @@ Goal: the same Save and Load, but the file on disk is unreadable.
   - Do: ask for a new master password twice, create the vault, refuse if one exists.
   - Why: the first real command. It joins everything so far.
   - Check: run `init`, then `cat ~/.pwvault/vault.age`: unreadable.
+- [x] 2.7 Add `pwvault reset`
+  - Do: show what will be deleted (the vault and all backups), ask the user to type `I CONFIRM TO DELETE THE VAULT`, then remove them. Add `promptLine` for the typed answer. Does not ask for the master password. Leaves `config.json` alone.
+  - Why: a way to start over, including when the master password is forgotten.
+  - Check: a wrong answer cancels and deletes nothing. the full phrase removes the vault, then `init` works again.
 
 ## Step 3: Add, list and show
 

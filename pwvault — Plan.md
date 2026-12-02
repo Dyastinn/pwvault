@@ -184,6 +184,7 @@ Eight commands; `pwvault <code>` is the daily one. Every command asks for the ma
 | Command | Does |
 | --- | --- |
 | `pwvault init` | Create the vault; refuses if one exists |
+| `pwvault reset` | Delete the vault and all backups after typing `I CONFIRM TO DELETE THE VAULT`; no password needed |
 | `pwvault <x>` | Copy password; shows username |
 | `pwvault <x> -u` | Copy username, wait for Enter, copy password |
 | `pwvault <x> --clear N` | Override clear timeout for this call |

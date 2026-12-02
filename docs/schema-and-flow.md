@@ -209,6 +209,7 @@ For login forms where you paste the username, then the password.
 | Command                              | What happens                                                                                        | Changes vault? |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------- | -------------- |
 | `pwvault init`                       | Asks for a new master password twice and creates the vault. Refuses if one exists.                  | creates it     |
+| `pwvault reset`                      | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed.   | deletes it     |
 | `pwvault add`                        | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes          |
 | `pwvault ls [-t "tags"]`             | Table of code, username, tags, last updated. Optional tag filter. Never shows passwords.            | no             |
 | `pwvault show <code>`                | Every field except the password.                                                                    | no             |

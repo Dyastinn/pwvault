@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"errors"
 	"fmt"
 	"os"
@@ -20,12 +21,14 @@ func main() {
 // cleanup always runs. Only main decides the exit code.
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: pwvault init")
+		return errors.New("usage: pwvault init | reset")
 	}
 
 	switch args[0] {
 	case "init":
 		return cmdInit()
+	case "reset":
+		return cmdReset()
 	default:
 		return fmt.Errorf("unknown command %q", args[0])
 	}
@@ -75,5 +78,47 @@ func cmdInit() error {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "vault created at", path)
+	return nil
+}
+
+// resetPhrase is what the user must type, exactly, to confirm a reset.
+const resetPhrase = "I CONFIRM TO DELETE THE VAULT"
+
+// cmdReset deletes the vault and all its backups after the user types resetPhrase.
+func cmdReset() error {
+	path, err := vaultPath()
+	if err != nil {
+		return err
+	}
+	backups := filepath.Join(filepath.Dir(path), "backups")
+
+	_, err = os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		fmt.Fprintln(os.Stderr, "no vault found, nothing to reset")
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("check vault: %w", err)
+	}
+
+	fmt.Fprintln(os.Stderr, "This permanently deletes the vault and ALL its backups:")
+	fmt.Fprintln(os.Stderr, "  vault:   ", path)
+	fmt.Fprintln(os.Stderr, "  backups: ", backups)
+	answer, err := promptLine(bufio.NewReader(os.Stdin), "Type "+resetPhrase+" to confirm: ")
+	if err != nil {
+		return err
+	}
+	if answer != resetPhrase {
+		return errors.New("reset cancelled")
+	}
+
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("delete vault: %w", err)
+	}
+
+	if err := os.RemoveAll(backups); err != nil {
+		return fmt.Errorf("delete backups: %w", err)
+	}
+	fmt.Fprintln(os.Stderr, "vault reset; run pwvault init to create a new one")
 	return nil
 }
