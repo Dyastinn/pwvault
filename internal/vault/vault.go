@@ -4,9 +4,12 @@ package vault
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/google/uuid"
 )
 
 // Vault holds all entries and the rules for the list as a whole.
@@ -14,15 +17,39 @@ type Vault struct {
 	Entries []Entry
 }
 
-// Add appends e, or returns ErrDuplicateCode if its code exists (ignoring case).
+// Add sets e's ID and times and appends it, or returns ErrDuplicateCode if its code exists (ignoring case).
 func (v *Vault) Add(e Entry) error {
 	for _, existing := range v.Entries {
 		if strings.EqualFold(existing.Code, e.Code) {
 			return fmt.Errorf("add %q: %w", e.Code, ErrDuplicateCode)
 		}
 	}
+	e.ID = uuid.NewString()
+	e.CreatedAt = time.Now().UTC()
+	e.UpdatedAt = e.CreatedAt
 	v.Entries = append(v.Entries, e)
 	return nil
+}
+
+// FilterTags returns the entries that have every tag in tags.
+func (v Vault) FilterTags(tags []string) []Entry {
+	var out []Entry
+	for _, e := range v.Entries {
+		if hasAll(e.Tags, tags) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// hasAll reports whether have contains every item in want.
+func hasAll(have, want []string) bool {
+	for _, w := range want {
+		if !slices.Contains(have, w) {
+			return false
+		}
+	}
+	return true
 }
 
 // Entry is one saved account.

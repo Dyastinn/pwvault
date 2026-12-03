@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/Dyastinn/pwvault/internal/vault"
 	"golang.org/x/term"
 )
 
@@ -43,4 +44,30 @@ func promptLine(r *bufio.Reader, prompt string) (string, error) {
 		return "", fmt.Errorf("read answer: %w", err)
 	}
 	return strings.TrimSpace(line), nil
+}
+
+// promptCode asks for a code until a non-empty one is typed.
+func promptCode(in *bufio.Reader) (string, error) {
+	for {
+		code, err := promptLine(in, "Code: ")
+		if err != nil || code != "" {
+			return code, err
+		}
+		fmt.Fprintln(os.Stderr, "code is required")
+	}
+}
+
+// promptTags asks for tags until they parse.
+func promptTags(in *bufio.Reader) ([]string, error) {
+	for {
+		text, err := promptLine(in, "Tags: ")
+		if err != nil {
+			return nil, err
+		}
+		tags, err := vault.ParseTags(text)
+		if err == nil {
+			return tags, nil
+		}
+		fmt.Fprintln(os.Stderr, err)
+	}
 }

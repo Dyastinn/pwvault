@@ -6,6 +6,10 @@ Each baby step takes a few minutes. Every step does three things:
 - **Why:** what it is for, in plain words.
 - **Check:** something you can run or see to know it worked.
 
+Rule: command first, then function, then link. The command exists and runs
+(printing something simple) before the function it needs, so there is always
+working code to try.
+
 Rule: nothing is added before the step that needs it. The first version stores
 plain readable text, so you can see what is happening. Encryption comes after
 you understand what is being encrypted.
@@ -23,134 +27,143 @@ Tick a box when the step is done and checked. Do one step, review, then the next
 
 ## Step 1: Keep entries in a plain file
 
-Goal: save and load entries as readable JSON. No encryption, no commands yet.
+Goal: save and load entries as readable JSON. No encryption yet.
 
-- [x] 1.1 Define the `Entry` type
-  - Do: a struct with the eight fields (code, username, password, ...).
-  - Why: one saved account needs a shape. Everything else is built on it.
-  - Check: it compiles.
-- [x] 1.2 Print one `Entry` from `main.go`
-  - Do: make one `Entry` with fake data and print it with `fmt.Printf("%+v\n", e)`.
-  - Why: see a struct as a real value before storing it anywhere.
+Here the "command" is `go run .` itself: `main.go` tries each idea first, then
+the code moves into `internal/vault` as functions, and `main.go` calls them.
+
+- [x] 1.1 Define the `Entry` type and print one from `main.go`
+  - Do: a struct with the eight fields. Make one with fake data and print it with `fmt.Printf("%+v\n", e)`.
+  - Why: one saved account needs a shape. See it as a real value before storing it.
   - Check: `go run .` shows the field names and values.
-- [x] 1.3 Turn an `Entry` into JSON text
-  - Do: use `json.MarshalIndent` and print the result.
-  - Why: JSON is how a struct becomes text that can be stored in a file.
-  - Check: `go run .` shows `{ "Code": "GMAIL1", ... }`.
-- [x] 1.4 Turn JSON text back into an `Entry`
-  - Do: use `json.Unmarshal` on that text and print the result.
-  - Why: loading is the reverse of saving. Same data out as went in.
-  - Check: the printed entry matches the original.
-  - Extra: also ask the same questions of the plain `string` (`strings.Contains`) to see what a string can and cannot do.
-- [x] 1.5 Write the JSON to a file
-  - Do: `os.WriteFile` to a test path, mode `0600`.
-  - Why: this is "saving". The file mode keeps other users out.
-  - Check: `cat` the file and read your fake entry in plain text.
-- [x] 1.6 Read the file back
-  - Do: `os.ReadFile`, then unmarshal.
-  - Why: this is "loading".
-  - Check: the program prints the entry it read from the file.
-- [x] 1.7 Handle many entries
-  - Do: save and load a `[]Entry` (a list) instead of one entry.
-  - Why: the vault holds many accounts, not one.
+- [x] 1.2 Turn an `Entry` into JSON text and back
+  - Do: `json.MarshalIndent`, print it, then `json.Unmarshal` it back and print again.
+  - Why: JSON is how a struct becomes text that can be stored. Loading is the reverse.
+  - Check: `go run .` shows `{ "Code": "GMAIL1", ... }`, then the same entry again.
+- [x] 1.3 Write the JSON to a file and read it back
+  - Do: `os.WriteFile` with mode `0600`, then `os.ReadFile` and unmarshal.
+  - Why: this is "saving" and "loading". The file mode keeps other users out.
+  - Check: `cat` the file and read your fake entry. The program prints what it read.
+- [x] 1.4 Handle many entries
+  - Do: save and load a `[]Entry` instead of one entry.
   - Check: save three entries, load them, print three.
-- [x] 1.8 Move the code into `internal/vault` as `Save` and `Load`
-  - Do: `Save(path, entries) error` and `Load(path) ([]Entry, error)`.
+- [x] 1.5 Move the code into `internal/vault` as `Save` and `Load`
+  - Do: `Save(path, entries) error` and `Load(path) ([]Entry, error)`. `main.go` calls them.
   - Why: `main` should only talk to the user. File work belongs in the core package.
-  - Check: `main.go` calls `vault.Save` and `vault.Load` and still works.
-- [x] 1.9 Test the round trip
-  - Do: a test that saves to `t.TempDir()`, loads, and compares.
-  - Why: a test checks it for you every time, so later changes cannot break it silently.
-  - Check: `go test ./...` passes.
-- [x] 1.10 Add `ErrNoVault`
-  - Do: `Load` returns `ErrNoVault` (wrapped, with the file path in the message) when the file does not exist. Test it.
+  - Check: `go run .` still works, and a round-trip test in `t.TempDir()` passes.
+- [x] 1.6 `main.go` loads a missing file
+  - Do: point `Load` at a path that does not exist and print the error.
+  - Check: you see the raw "no such file" error.
+- [x] 1.7 Add `ErrNoVault` and link it
+  - Do: `Load` wraps `ErrNoVault` (with the path) for a missing file. Test it.
   - Why: "no file yet" is different from "file is broken". The CLI needs to tell them apart.
   - Check: the test passes. `errors.Is(err, ErrNoVault)` is true.
 
 ## Step 2: Encrypt the file
 
-Goal: the same Save and Load, but the file on disk is unreadable.
+Goal: `pwvault init` creates a file on disk that is unreadable.
 
 - [x] 2.1 Encrypt and decrypt a string in a throwaway program
   - Do: use `age` with a scrypt recipient. Encrypt "hello" with a password, decrypt it back.
   - Why: learn the encryption library on its own, with nothing else in the way.
   - Check: the printed result is "hello" again.
-- [x] 2.2 Encrypt the JSON inside `Save`, decrypt inside `Load`
-  - Do: `Save` and `Load` take a password. Encrypt after marshal, decrypt before unmarshal. Switch `Save` from `json.MarshalIndent` to plain `json.Marshal`: nobody reads the file now, so the pretty version is not needed.
-  - Why: the readable JSON from Step 1 now never touches the disk.
-  - Check: `cat` the file and see noise. `Load` with the password still works.
-- [x] 2.3 Add `ErrWrongPassword`
-  - Do: map age's decrypt failure to it. Test with a wrong password.
-  - Why: "wrong password" needs its own message, separate from "file damaged".
-  - Check: the test passes.
-- [x] 2.4 Make saving atomic
+- [x] 2.2 `pwvault init` command
+  - Do: `main` reads the first word and runs `init`. It refuses if a vault exists, otherwise prints where it would create one.
+  - Why: the first real command, before it does anything risky.
+  - Check: `go run . init` prints the path.
+- [x] 2.3 The hidden password prompt in `init`
+  - Do: `term.ReadPassword`. Ask twice and check they match.
+  - Why: typing it on screen or passing it as an argument would leak it.
+  - Check: you type and nothing shows. Two different passwords are refused.
+- [x] 2.4 Encrypt inside `Save`, decrypt inside `Load`
+  - Do: both take a password. Encrypt after `json.Marshal`, decrypt before unmarshal. Plain `Marshal`, not `MarshalIndent`: nobody reads the file now.
+  - Why: the readable JSON from Step 1 never touches the disk.
+  - Check: a test saves and loads with the password.
+- [x] 2.5 Link `init` to `Save`
+  - Check: run `init`, then `cat ~/.pwvault/vault.age`: unreadable.
+- [x] 2.6 Make saving atomic
   - Do: write to a temp file in the same folder, then `os.Rename`. Directory `0700`.
   - Why: a crash in the middle of a save must never destroy the old vault.
-  - Check: the tests still pass. No `.tmp` file is left behind.
-- [x] 2.5 Add the hidden password prompt
-  - Do: read a password with `term.ReadPassword`.
-  - Why: typing it on screen or passing it as an argument would leak it.
-  - Check: you type and nothing shows.
-- [x] 2.6 Add `pwvault init`
-  - Do: ask for a new master password twice, create the vault, refuse if one exists.
-  - Why: the first real command. It joins everything so far.
-  - Check: run `init`, then `cat ~/.pwvault/vault.age`: unreadable.
-- [x] 2.7 Add `pwvault reset`
-  - Do: show what will be deleted (the vault and all backups), ask the user to type `I CONFIRM TO DELETE THE VAULT`, then remove them. Add `promptLine` for the typed answer. Does not ask for the master password. Leaves `config.json` alone.
+  - Check: the tests pass. After `init`, no `.tmp` file is left in `~/.pwvault`.
+- [x] 2.7 `pwvault reset`
+  - Do: show what will be deleted (the vault and all backups), ask the user to type `I CONFIRM TO DELETE THE VAULT`, then remove them with `vault.Delete` (`vault.BackupDir` names the folder). Add `promptLine` for the typed answer. Does not ask for the master password. Leaves `config.json` alone.
   - Why: a way to start over, including when the master password is forgotten.
-  - Check: a wrong answer cancels and deletes nothing. the full phrase removes the vault, then `init` works again.
+  - Check: a wrong answer cancels and deletes nothing. The full phrase removes the vault, then `init` works again.
 
-## Step 3: Add, list and show
+## Step 3: Add and list
 
 Goal: use the vault from the command line.
 
-- [x] 3.1 Parse tags with a table-driven test
-  - Do: `"Work SAP"` becomes `work`, `sap`. Lowercase, no duplicates.
+(3.1 to 3.5 were built function first. The code is done; the list shows the
+order to learn them in.)
+
+- [ ] 3.1 `pwvault add` command
+  - Do: ask for the master password and load the vault. Ask for each field, print the code and tags back. Save nothing yet.
+  - Why: the way entries get in. Start with the prompts, before any rules.
+  - Check: `pwvault add` asks every question and echoes the answers (never the password).
+- [x] 3.2 `ErrWrongPassword`
+  - Do: map age's decrypt failure to it. Test with a wrong password.
+  - Why: `add` is the first command that opens the vault. "Wrong password" needs its own message, separate from "file damaged".
+  - Check: the test passes, and `add` with a wrong master password says `wrong password`.
+- [x] 3.3 Parse tags with a table-driven test
+  - Do: `"Work SAP"` becomes `work`, `sap`. Lowercase, no duplicates, only letters, digits, `-` and `_`.
   - Why: tags typed by a person are messy. One clean form makes filtering reliable.
-  - Check: the test table passes.
-- [x] 3.2 Introduce `Vault` and `Vault.Add`
-  - Do: `type Vault struct { Entries []Entry }`. `Add` rejects a duplicate code ignoring case. Add `ErrDuplicateCode`.
-  - Why: this is the first rule that applies to the whole list, not one entry. `Vault` is where such rules live. `Save` and `Load` switch to it here.
+  - Check: the test table passes, and `add` echoes clean tags.
+- [x] 3.4 Introduce `Vault` and `Vault.Add`
+  - Do: `type Vault struct { Entries []Entry }`. `Add` sets `ID`, `CreatedAt`, `UpdatedAt` and rejects a duplicate code ignoring case (`ErrDuplicateCode`). `Save` and `Load` switch to `Vault`.
+  - Why: the first rule that applies to the whole list, not one entry. `Vault` is where such rules live.
   - Check: a test adds `GMAIL1` then `gmail1` and gets `ErrDuplicateCode`.
-- [ ] 3.3 `Vault.FilterTags`
+- [ ] 3.5 Link `add` to `Vault.Add` and `Save`
+  - Do: a duplicate code is asked again. Print `added GMAIL1 [personal, email]`.
+  - Check: add one, `cat ~/.pwvault/vault.age`: still noise. Add the same code in lowercase: asked again.
+- [ ] 3.6 `pwvault ls` command
+  - Do: load the vault and print each code, one per line. Never print passwords.
+  - Why: see what you have stored, with the simplest output first.
+  - Check: add three entries, `ls` prints three codes.
+- [ ] 3.7 `ls` as an aligned table
+  - Do: code, username, tags and updated time in columns with `text/tabwriter`.
+  - Check: the columns line up.
+- [ ] 3.8 `ls -t` command
+  - Do: parse `-t "..."` with `ParseTags` and print the tags it got. No filtering yet.
+  - Check: `ls -t "Personal Email"` prints `personal email`.
+- [x] 3.9 `Vault.FilterTags` (built early)
   - Do: return entries that have all the given tags.
-  - Why: powers `ls -t`.
   - Check: a test with three entries returns the right subset.
-- [ ] 3.4 `pwvault add`
-  - Do: ask for each field, then save.
-  - Why: the way entries get in.
-  - Check: add one, run `init`'s `cat` again: still noise, but `Load` sees the entry.
-- [ ] 3.5 `pwvault ls`, then `ls -t`
-  - Do: print an aligned table. Never print passwords.
-  - Why: see what you have stored.
-  - Check: add three entries, list them, filter by a tag.
-- [ ] 3.6 The "85d ago" helper
-  - Do: turn a `time.Time` into text like `85d ago`.
-  - Why: `ls` shows how old each entry is.
-  - Check: a small table-driven test.
-- [ ] 3.7 `pwvault show`
-  - Do: print every field except the password.
-  - Why: look at one entry safely.
-  - Check: `pwvault show gmail1` prints the entry with no password.
+- [ ] 3.10 Link `ls -t` to `FilterTags`
+  - Check: `ls -t email` shows only the email entries.
+- [ ] 3.11 The "85d ago" helper
+  - Do: turn a `time.Time` into text like `85d ago`, with a table-driven test.
+  - Why: the raw time in `ls` is hard to read.
+- [ ] 3.12 Link it into `ls`
+  - Check: `ls` shows `0d ago` for new entries.
 
 ## Step 4: Get (copy to the clipboard)
 
 Goal: `pwvault gmail1` puts the password on the clipboard.
 
-- [ ] 4.1 `Find` (exact match, then partial), with a table-driven test
+- [ ] 4.1 `pwvault <code>` command
+  - Do: any unknown first word is a code. Print `looking for gmail`.
+  - Check: `pwvault gmail` prints it.
+- [ ] 4.2 `Find` (exact match, then partial)
+  - Do: a table-driven test.
   - Why: `gmail` should find `GMAIL1` if it is the only match.
   - Check: the test table passes.
-- [ ] 4.2 The `Clipboard` interface and a fake for tests
-  - Why: tests must not need Windows. A fake records what was copied instead.
+- [ ] 4.3 Link `pwvault <code>` to `Find`
+  - Do: print the matched code only, never the password.
+  - Check: `pwvault gmail` prints `GMAIL1`.
+- [ ] 4.4 The numbered picker for several matches
+  - Check: `pwvault gmail` with three matches shows a list, asks, and prints the chosen code.
+- [ ] 4.5 `pwvault show`
+  - Do: use `Find`, print every field except the password.
+  - Check: `pwvault show gmail1` prints the entry with no password.
+- [ ] 4.6 `pwvault <code>` says what it would copy
+  - Do: print `would copy password of GMAIL1`.
+- [ ] 4.7 The `Clipboard` interface, a fake for tests, and `clip.exe`
+  - Why: tests must not need Windows, so a fake records what was copied.
   - Check: a test copies through the fake and reads it back.
-- [ ] 4.3 Copy through `clip.exe`
-  - Why: the real clipboard, via Windows from WSL.
-  - Check: copy a fake string, paste it in Notepad.
-- [ ] 4.4 `pwvault <code>` copies the password
+- [ ] 4.8 Link: `pwvault <code>` copies the password
   - Check: run it, paste into a text field.
-- [ ] 4.5 The numbered picker for several matches
-  - Check: `pwvault gmail` with three matches shows a list and asks.
-- [ ] 4.6 Clear the clipboard after a wait that blocks the terminal
+- [ ] 4.9 Clear the clipboard after a wait that blocks the terminal
   - Why: the simplest version of auto-clear, to prove the idea.
   - Check: after the wait, the clipboard is empty.
 
@@ -158,31 +171,39 @@ Goal: `pwvault gmail1` puts the password on the clipboard.
 
 Goal: the prompt returns right away and the clipboard still clears.
 
-- [ ] 5.1 Read the clipboard through PowerShell
+- [ ] 5.1 Read the clipboard through PowerShell; the blocking clear prints whether it still holds the password
 - [ ] 5.2 Clearer logic: clear only if it still matches (tested with the fake)
-- [ ] 5.3 The hidden `__clear` command, reading the password from stdin
-- [ ] 5.4 Start it detached with `setsid`
-- [ ] 5.5 `config.json` with the 30-second default
-- [ ] 5.6 `--clear N`
-- [ ] 5.7 Clear on Ctrl+C
+- [ ] 5.3 Link the clearer into the blocking clear
+- [ ] 5.4 The hidden `__clear` command: reads the password from stdin, prints `would clear`
+- [ ] 5.5 Link `__clear` to the clearer and start it detached with `setsid`
+- [ ] 5.6 `config.json` with the 30-second default
+- [ ] 5.7 `--clear N`
+- [ ] 5.8 Clear on Ctrl+C
 
 (Why and Check lines for Steps 5 to 7 are written when we reach them, so they
 match what you know by then.)
 
 ## Step 6: Edit flow
 
-- [ ] 6.1 Arg splitting, so the code can come before the flags
-- [ ] 6.2 `Vault.Remove` (add `ErrNotFound`) and `rm` with the `[y/N]` check
-- [ ] 6.3 `edit -n`, then `-t`, then `-p`
-- [ ] 6.4 Interactive edit with no flags
-- [ ] 6.5 `passwd`
-- [ ] 6.6 The `-u` flow (username, Enter, password)
+- [ ] 6.1 `rm` command: asks `[y/N]`, deletes nothing yet
+- [ ] 6.2 `Vault.Remove` and `ErrNotFound`, with a test
+- [ ] 6.3 Link `rm` to `Remove`
+- [ ] 6.4 `edit` command: arg splitting, prints the code and flags it got
+- [ ] 6.5 `Vault.Update` (bumps `UpdatedAt`), with a test
+- [ ] 6.6 Link `edit -n`, then `-t`, then `-p`
+- [ ] 6.7 Interactive edit with no flags
+- [ ] 6.8 `passwd` command: asks old and new password, prints `would change`
+- [ ] 6.9 Link `passwd`: save the vault with the new password
+- [ ] 6.10 The `-u` flow (username, Enter, password)
 
 ## Step 7: Backups
 
+The command already exists: every `add`, `rm` and `edit` saves.
+
 - [ ] 7.1 Copy the old file to `backups/` before each save
+  - Check: run `pwvault add` twice and see a file appear in `backups/`.
 - [ ] 7.2 Keep only the last 10
-- [ ] 7.3 Test the backups (12 saves leave 10, each opens with its own password)
+  - Check: a test with 12 saves leaves 10, each opening with its own password. Then run `add` a few times and count the files.
 
 ---
 

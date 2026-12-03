@@ -169,3 +169,27 @@ func TestSavePermissions(t *testing.T) {
 		}
 	}
 }
+
+func TestDelete(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.age")
+	if err := Save(path, testPassword, Vault{}); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	backup := filepath.Join(BackupDir(path), "old.age")
+	if err := os.MkdirAll(BackupDir(path), 0o700); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	if err := os.WriteFile(backup, []byte("fake"), 0o600); err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+
+	if err := Delete(path); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+
+	for _, p := range []string{path, BackupDir(path)} {
+		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s still exists", p)
+		}
+	}
+}

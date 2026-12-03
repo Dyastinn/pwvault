@@ -55,6 +55,22 @@ func Load(path, password string) (Vault, error) {
 	return v, nil
 }
 
+// BackupDir returns the backups folder that sits next to the vault at path.
+func BackupDir(path string) string {
+	return filepath.Join(filepath.Dir(path), "backups")
+}
+
+// Delete removes the vault at path and all its backups.
+func Delete(path string) error {
+	if err := os.Remove(path); err != nil {
+		return fmt.Errorf("delete vault: %w", err)
+	}
+	if err := os.RemoveAll(BackupDir(path)); err != nil {
+		return fmt.Errorf("delete backups: %w", err)
+	}
+	return nil
+}
+
 // encrypt locks data with a password.
 func encrypt(password string, data []byte) ([]byte, error) {
 	recipient, err := age.NewScryptRecipient(password)

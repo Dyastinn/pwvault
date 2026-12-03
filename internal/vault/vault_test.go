@@ -80,4 +80,38 @@ func TestVaultAddDifferent(t *testing.T) {
 	if len(v.Entries) != 2 {
 		t.Errorf("vault holds %d entries, want 2", len(v.Entries))
 	}
+	a, b := v.Entries[0], v.Entries[1]
+	if a.ID == "" || a.ID == b.ID {
+		t.Errorf("IDs not set or not unique: %q, %q", a.ID, b.ID)
+	}
+	if a.CreatedAt.IsZero() || a.UpdatedAt != a.CreatedAt {
+		t.Errorf("times not set: created %v, updated %v", a.CreatedAt, a.UpdatedAt)
+	}
+}
+
+func TestVaultFilterTags(t *testing.T) {
+	v := Vault{Entries: []Entry{
+		{Code: "GMAIL1", Tags: []string{"personal", "email"}},
+		{Code: "WORK1", Tags: []string{"work", "email"}},
+		{Code: "FB1", Tags: []string{"personal", "social"}},
+	}}
+
+	tests := []struct {
+		tags []string
+		want []string
+	}{
+		{[]string{"email"}, []string{"GMAIL1", "WORK1"}},
+		{[]string{"personal", "email"}, []string{"GMAIL1"}},
+		{[]string{"bank"}, nil},
+		{nil, []string{"GMAIL1", "WORK1", "FB1"}},
+	}
+	for _, tt := range tests {
+		var got []string
+		for _, e := range v.FilterTags(tt.tags) {
+			got = append(got, e.Code)
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("FilterTags(%v) = %v, want %v", tt.tags, got, tt.want)
+		}
+	}
 }
