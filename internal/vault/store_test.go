@@ -24,7 +24,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	// reading that JSON does not save, so the loaded value would differ.
 	when := time.Date(2026, 12, 1, 10, 12, 0, 0, time.UTC)
 
-	want := []Entry{
+	want := Vault{Entries: []Entry{
 		{
 			ID: "fake-id-1", Code: "GMAIL1", Username: "jane",
 			Password: "not-a-real-password", Notes: "Main email",
@@ -35,7 +35,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 			Password: "not-a-real-password", Notes: "",
 			Tags: []string{"personal", "social"}, CreatedAt: when, UpdatedAt: when,
 		},
-	}
+	}}
 
 	if err := Save(path, testPassword, want); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -87,7 +87,7 @@ func TestLoadBrokenFile(t *testing.T) {
 // readable entry data.
 func TestSaveIsEncrypted(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault-test.age")
-	entries := []Entry{{Code: "GMAIL1", Password: "not-a-real-password"}}
+	entries := Vault{Entries: []Entry{{Code: "GMAIL1", Password: "not-a-real-password"}}}
 
 	if err := Save(path, testPassword, entries); err != nil {
 		t.Fatalf("Save: %v", err)
@@ -109,7 +109,7 @@ func TestSaveIsEncrypted(t *testing.T) {
 // gives ErrWrongPassword, not a generic error.
 func TestLoadWrongPassword(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault-test.age")
-	if err := Save(path, testPassword, []Entry{{Code: "GMAIL1"}}); err != nil {
+	if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: "GMAIL1"}}}); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
 
@@ -127,7 +127,7 @@ func TestSaveLeavesNoTempFile(t *testing.T) {
 	path := filepath.Join(dir, "vault.age")
 
 	for _, code := range []string{"GMAIL1", "FB1"} {
-		if err := Save(path, testPassword, []Entry{{Code: code}}); err != nil {
+		if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: code}}}); err != nil {
 			t.Fatalf("Save %s: %v", code, err)
 		}
 	}
@@ -145,7 +145,7 @@ func TestSaveLeavesNoTempFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Load: %v", err)
 	}
-	if len(got) != 1 || got[0].Code != "FB1" {
+	if len(got.Entries) != 1 || got.Entries[0].Code != "FB1" {
 		t.Errorf("second save did not replace the first: got %+v", got)
 	}
 }
@@ -155,7 +155,7 @@ func TestSavePermissions(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "newfolder") // does not exist yet
 	path := filepath.Join(dir, "vault.age")
 
-	if err := Save(path, testPassword, nil); err != nil {
+	if err := Save(path, testPassword, Vault{}); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 

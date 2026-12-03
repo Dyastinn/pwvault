@@ -9,6 +9,23 @@ import (
 	"unicode"
 )
 
+// Vault holds all entries and the rules for the list as a whole.
+type Vault struct {
+	Entries []Entry
+}
+
+// Add appends e, or returns ErrDuplicateCode if its code exists (ignoring case).
+func (v *Vault) Add(e Entry) error {
+	for _, existing := range v.Entries {
+		if strings.EqualFold(existing.Code, e.Code) {
+			return fmt.Errorf("add %q: %w", e.Code, ErrDuplicateCode)
+		}
+	}
+	v.Entries = append(v.Entries, e)
+	return nil
+}
+
+// Entry is one saved account.
 type Entry struct {
 	ID        string // random uuid
 	Code      string

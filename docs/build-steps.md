@@ -108,7 +108,7 @@ Goal: use the vault from the command line.
   - Do: `"Work SAP"` becomes `work`, `sap`. Lowercase, no duplicates.
   - Why: tags typed by a person are messy. One clean form makes filtering reliable.
   - Check: the test table passes.
-- [ ] 3.2 Introduce `Vault` and `Vault.Add`
+- [x] 3.2 Introduce `Vault` and `Vault.Add`
   - Do: `type Vault struct { Entries []Entry }`. `Add` rejects a duplicate code ignoring case. Add `ErrDuplicateCode`.
   - Why: this is the first rule that applies to the whole list, not one entry. `Vault` is where such rules live. `Save` and `Load` switch to it here.
   - Check: a test adds `GMAIL1` then `gmail1` and gets `ErrDuplicateCode`.

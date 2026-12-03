@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"errors"
 	"reflect"
 	"strings"
 	"testing"
@@ -49,5 +50,34 @@ func TestParseTags(t *testing.T) {
 				t.Errorf("ParseTags(%q) = %#v, want %#v", tt.in, got, tt.want)
 			}
 		})
+	}
+}
+
+// TestVaultAddDuplicate checks that a code differing only in case is rejected.
+func TestVaultAddDuplicate(t *testing.T) {
+	var v Vault
+	if err := v.Add(Entry{Code: "GMAIL1"}); err != nil {
+		t.Fatalf("first Add: %v", err)
+	}
+
+	err := v.Add(Entry{Code: "gmail1"})
+
+	if !errors.Is(err, ErrDuplicateCode) {
+		t.Errorf("Add of gmail1: got %v, want ErrDuplicateCode", err)
+	}
+	if len(v.Entries) != 1 {
+		t.Errorf("vault holds %d entries, want 1", len(v.Entries))
+	}
+}
+
+func TestVaultAddDifferent(t *testing.T) {
+	var v Vault
+	for _, code := range []string{"GMAIL1", "FB1"} {
+		if err := v.Add(Entry{Code: code}); err != nil {
+			t.Fatalf("Add %s: %v", code, err)
+		}
+	}
+	if len(v.Entries) != 2 {
+		t.Errorf("vault holds %d entries, want 2", len(v.Entries))
 	}
 }

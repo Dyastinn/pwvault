@@ -12,17 +12,17 @@ import (
 	"filippo.io/age"
 )
 
-// Save encodes entries as JSON, encrypts them with password, and writes the
-// result to path. The readable JSON never touches the disk.
-func Save(path, password string, entries []Entry) error {
-	data, err := json.Marshal(entries)
+// Save encodes v as JSON, encrypts it with password, and writes the
+// result to path.
+func Save(path, password string, v Vault) error {
+	data, err := json.Marshal(v)
 	if err != nil {
-		return fmt.Errorf("encode entries: %w", err)
+		return fmt.Errorf("encode vault: %w", err)
 	}
 
 	encrypted, err := encrypt(password, data)
 	if err != nil {
-		return fmt.Errorf("encrypt entries: %w", err)
+		return fmt.Errorf("encrypt vault: %w", err)
 	}
 
 	if err := writeAtomic(path, encrypted); err != nil {
@@ -32,27 +32,27 @@ func Save(path, password string, entries []Entry) error {
 }
 
 // Load reads the file at path, decrypts it with password, and decodes the
-// entries. A missing file returns an error wrapping ErrNoVault.
-func Load(path, password string) ([]Entry, error) {
+// vault.
+func Load(path, password string) (Vault, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
 		// A missing file becomes ErrNoVault; other failures pass through.
 		if errors.Is(err, os.ErrNotExist) {
 			err = ErrNoVault
 		}
-		return nil, fmt.Errorf("load vault: %w", err)
+		return Vault{}, fmt.Errorf("load vault: %w", err)
 	}
 
 	decrypted, err := decrypt(password, raw)
 	if err != nil {
-		return nil, fmt.Errorf("decrypt vault: %w", err)
+		return Vault{}, fmt.Errorf("decrypt vault: %w", err)
 	}
 
-	var entries []Entry
-	if err := json.Unmarshal(decrypted, &entries); err != nil {
-		return nil, fmt.Errorf("load vault: %w", err)
+	var v Vault
+	if err := json.Unmarshal(decrypted, &v); err != nil {
+		return Vault{}, fmt.Errorf("load vault: %w", err)
 	}
-	return entries, nil
+	return v, nil
 }
 
 // encrypt locks data with a password.
@@ -85,8 +85,6 @@ func decrypt(password string, data []byte) ([]byte, error) {
 
 	r, err := age.Decrypt(bytes.NewReader(data), identity)
 	if err != nil {
-		// age wraps ErrIncorrectIdentity inside its error when no password
-		// matched. errors.Is looks through the wrapping to find it.
 		if errors.Is(err, age.ErrIncorrectIdentity) {
 			return nil, ErrWrongPassword
 		}

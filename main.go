@@ -74,7 +74,7 @@ func cmdInit() error {
 		return errors.New("passwords do not match")
 	}
 
-	if err := vault.Save(path, password, []vault.Entry{}); err != nil {
+	if err := vault.Save(path, password, vault.Vault{}); err != nil {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "vault created at", path)
