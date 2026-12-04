@@ -1,12 +1,14 @@
 package vault
 
+// This file holds all of the vault package's sentinel errors.
+
 import "errors"
 
-// ErrNoVault means the vault file does not exist yet.
+// The vault file does not exist.
 var ErrNoVault = errors.New("no vault found")
 
-// ErrDuplicateCode means an entry with the same code (ignoring case) exists.
+// An entry with this code already exists.
 var ErrDuplicateCode = errors.New("duplicate code")
 
-// ErrWrongPassword means the master password did not unlock the vault.
+// The master password is wrong.
 var ErrWrongPassword = errors.New("wrong password")
