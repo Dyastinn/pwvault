@@ -89,6 +89,36 @@ func TestVaultAddDifferent(t *testing.T) {
 	}
 }
 
+func TestVaultFilterCode(t *testing.T) {
+	v := Vault{Entries: []Entry{
+		{Code: "GMAIL1"},
+		{Code: "GMAIL2"},
+		{Code: "WORK-Gmail"},
+		{Code: "FB1"},
+	}}
+
+	tests := []struct {
+		text string
+		want []string
+	}{
+		{"gmail", []string{"GMAIL1", "GMAIL2", "WORK-Gmail"}},
+		{"GMAIL1", []string{"GMAIL1"}},
+		{"ail2", []string{"GMAIL2"}},
+		{"fb", []string{"FB1"}},
+		{"bank", nil},
+		{"", []string{"GMAIL1", "GMAIL2", "WORK-Gmail", "FB1"}},
+	}
+	for _, tt := range tests {
+		var got []string
+		for _, e := range v.FilterCode(tt.text) {
+			got = append(got, e.Code)
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("FilterCode(%q) = %v, want %v", tt.text, got, tt.want)
+		}
+	}
+}
+
 func TestVaultFilterTags(t *testing.T) {
 	v := Vault{Entries: []Entry{
 		{Code: "GMAIL1", Tags: []string{"personal", "email"}},

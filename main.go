@@ -181,13 +181,6 @@ func cmdLs(args []string) error {
 	if err != nil {
 		return err
 	}
-	// 3.8: only show what the flags meant. Filtering comes in 3.10.
-	if filter.Code != "" {
-		fmt.Fprintln(os.Stderr, "code contains:", filter.Code)
-	}
-	if len(filter.Tags) > 0 {
-		fmt.Fprintln(os.Stderr, "tags:", strings.Join(filter.Tags, " "))
-	}
 
 	path, err := vaultPath()
 	if err != nil {
@@ -204,7 +197,13 @@ func cmdLs(args []string) error {
 		return err
 	}
 
-	return printEntries(os.Stdout, v.Entries)
+	return printEntries(os.Stdout, applyFilter(v, filter))
+}
+
+// applyFilter keeps the entries that match both -c and -t. A part left empty keeps everything.
+func applyFilter(v vault.Vault, f lsFilter) []vault.Entry {
+	byCode := vault.Vault{Entries: v.FilterCode(f.Code)}
+	return byCode.FilterTags(f.Tags)
 }
 
 // printEntries writes entries to w as a table. Taking an io.Writer lets a test capture it.

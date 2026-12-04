@@ -129,7 +129,7 @@ order to learn them in.)
 - [x] 3.9 `Vault.FilterTags` (built early)
   - Do: return entries that have all the given tags.
   - Check: a test with three entries returns the right subset.
-- [ ] 3.10 Link `ls -c` and `ls -t` to the filters
+- [x] 3.10 Link `ls -c` and `ls -t` to the filters
   - Do: `-t` uses `FilterTags`; `-c` keeps entries whose code contains the text (ignoring case), with a table-driven test. Both together must both match.
   - Check: `ls -t email` shows only the email entries, `ls -c gmail` only the GMAIL codes.
 - [ ] 3.11 The "85d ago" helper

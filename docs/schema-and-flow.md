@@ -212,7 +212,7 @@ For login forms where you paste the username, then the password.
 | `pwvault init`                       | Asks for a new master password twice and creates the vault. Refuses if one exists.                  | creates it     |
 | `pwvault reset`                      | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed.   | deletes it     |
 | `pwvault add`                        | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes          |
-| `pwvault ls [-c "code"] [-t "tags"]` | Table of code, username, notes, tags, last updated. Optional tag filter. Never shows passwords.     | no             |
+| `pwvault ls [-c "code"] [-t "tags"]` | Table of code, username, notes, tags, last updated. -c: code contains the text. -t: has all the tags. Never shows passwords.     | no             |
 | `pwvault show <code>`                | Every field except the password.                                                                    | no             |
 | `pwvault edit <code> [flags]`        | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes          |
 | `pwvault rm <code>`                  | Asks `Delete GMAIL2 (jane)? [y/N]`. Only `y` deletes.                                              | yes            |

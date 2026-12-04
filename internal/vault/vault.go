@@ -46,6 +46,18 @@ func (v Vault) FilterTags(tags []string) []Entry {
 	return out
 }
 
+// FilterCode returns the entries whose code contains text, ignoring case.
+func (v Vault) FilterCode(text string) []Entry {
+	text = strings.ToLower(text)
+	var out []Entry
+	for _, e := range v.Entries {
+		if strings.Contains(strings.ToLower(e.Code), text) {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
 // hasAll reports whether have contains every item in want.
 func hasAll(have, want []string) bool {
 	for _, w := range want {

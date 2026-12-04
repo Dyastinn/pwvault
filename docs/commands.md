@@ -13,3 +13,23 @@ go mod tidy       # fix dependencies after changing imports
 ```
 
 Before each commit: `gofmt -l .`, `go vet ./...`, `go test ./...`.
+
+## pwvault commands
+
+Run with `go run . <command>`. The prompts need a real terminal.
+The vault is `~/.pwvault/vault.age`.
+
+```
+go run . init                         # create the vault (asks for a new master password twice)
+go run . add                          # add an entry (code, username, password, notes, tags)
+go run . ls                           # list every entry as a table
+go run . ls -c gmail                  # code contains "gmail", ignoring case
+go run . ls -t email                  # has the tag "email" (exact)
+go run . ls -t "personal email"       # has both tags
+go run . ls -c gmail -t email         # both must match
+go run . reset                        # delete the vault AND all backups (asks you to type a phrase)
+```
+
+Put quoted text after `-c` and `-t`. Passwords are never printed.
+
+Not built yet: `show`, `<code>` (copy password), `edit`, `rm`, `passwd`, `-l` / `--login`, `--clear N`.
