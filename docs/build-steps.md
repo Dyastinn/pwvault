@@ -172,7 +172,7 @@ Goal: nothing leaks from the clipboard, a wrong entry can be removed, and a bad 
   - Do: catch Ctrl+C (and a closed terminal) during the wait, stop waiting, and clear the clipboard before exiting. Revisit when the clear becomes detached in step 6.
   - Why: without it, pressing Ctrl+C leaves the password on the clipboard indefinitely.
   - Check: run `pwvault <code>`, press Ctrl+C, and the clipboard is empty.
-- [ ] 5.2 `rm` command: asks `[y/N]`, deletes nothing yet
+- [x] 5.2 `rm` command: asks `[y/N]`, deletes nothing yet
   - Do: `pwvault rm <code>` finds the entry the same way `pwvault <code>` does (several matches: list them and stop). Then it asks `delete GMAIL1? [y/N]`. Only `y` or `yes` goes ahead; anything else, including just Enter, cancels. For now it prints `would delete GMAIL1` and changes nothing.
   - Why: delete is the first command that destroys data, so build the safety question before the delete itself.
   - Check: `rm gmail1` asks. `n` or Enter prints `cancelled`. `y` prints `would delete GMAIL1`. The vault file is unchanged either way.

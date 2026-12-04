@@ -28,7 +28,7 @@ func main() {
 // run returns errors instead of exiting; only main picks the exit code.
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: pwvault init | add | ls | reset | <code>")
+		return errors.New("usage: pwvault init | add | ls | rm <code> | reset | <code>")
 	}
 
 	switch args[0] {
@@ -38,11 +38,56 @@ func run(args []string) error {
 		return cmdAdd()
 	case "ls":
 		return cmdLs(args[1:])
+	case "rm":
+		return cmdRm(args[1:])
 	case "reset":
 		return cmdReset()
 	default:
 		return cmdGet(args[0])
 	}
+}
+
+// findOne returns the single entry that code points to. Several matches are
+// listed and treated as an error, so the user types the full code.
+func findOne(v *vault.Vault, code string) (vault.Entry, error) {
+	matches := v.Find(code)
+	if len(matches) == 0 {
+		return vault.Entry{}, fmt.Errorf("no entry matches %q", code)
+	}
+	if len(matches) > 1 {
+		fmt.Fprintf(os.Stderr, "several entries match %q:\n", code)
+		for _, e := range matches {
+			fmt.Fprintln(os.Stderr, " ", e.Code)
+		}
+		return vault.Entry{}, errors.New("type the full code")
+	}
+	return matches[0], nil
+}
+
+// cmdRm asks before deleting an entry. For now it deletes nothing.
+func cmdRm(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: pwvault rm <code>")
+	}
+	s, err := openVault()
+	if err != nil {
+		return err
+	}
+	e, err := findOne(&s.vault, args[0])
+	if err != nil {
+		return err
+	}
+
+	yes, err := promptYesNo(bufio.NewReader(os.Stdin), fmt.Sprintf("delete %s? [y/N]: ", e.Code))
+	if err != nil {
+		return err
+	}
+	if !yes {
+		fmt.Fprintln(os.Stderr, "cancelled")
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, "would delete %s\n", e.Code)
+	return nil
 }
 
 // clearAfter is how long the password stays on the clipboard.
@@ -54,19 +99,11 @@ func cmdGet(code string) error {
 	if err != nil {
 		return err
 	}
-	matches := s.vault.Find(code)
-	if len(matches) == 0 {
-		return fmt.Errorf("no entry matches %q", code)
-	}
-	if len(matches) > 1 {
-		fmt.Fprintf(os.Stderr, "several entries match %q:\n", code)
-		for _, e := range matches {
-			fmt.Fprintln(os.Stderr, " ", e.Code)
-		}
-		return errors.New("type the full code")
+	e, err := findOne(&s.vault, code)
+	if err != nil {
+		return err
 	}
 
-	e := matches[0]
 	clip, err := newClipboard()
 	if err != nil {
 		return err

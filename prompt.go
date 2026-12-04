@@ -46,6 +46,17 @@ func promptLine(r *bufio.Reader, prompt string) (string, error) {
 	return strings.TrimSpace(line), nil
 }
 
+// promptYesNo asks a question and returns true only for "y" or "yes" (any case).
+// Anything else, including just Enter, means no.
+func promptYesNo(r *bufio.Reader, prompt string) (bool, error) {
+	answer, err := promptLine(r, prompt)
+	if err != nil {
+		return false, err
+	}
+	answer = strings.ToLower(answer)
+	return answer == "y" || answer == "yes", nil
+}
+
 // promptNewPassword asks for a new master password twice and returns it
 // when both answers match.
 func promptNewPassword() (string, error) {
