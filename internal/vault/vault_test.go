@@ -202,6 +202,37 @@ func TestVaultFindOne(t *testing.T) {
 	}
 }
 
+func TestVaultRemove(t *testing.T) {
+	tests := []struct {
+		name    string
+		code    string
+		want    []string // codes left afterwards
+		wantErr error
+	}{
+		{"found", "GMAIL2", []string{"GMAIL1", "FB1"}, nil},
+		{"found with different case", "gmail1", []string{"GMAIL2", "FB1"}, nil},
+		{"not found", "paypal", []string{"GMAIL1", "GMAIL2", "FB1"}, ErrNotFound},
+		{"partial code is not enough", "gmail", []string{"GMAIL1", "GMAIL2", "FB1"}, ErrNotFound},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := Vault{Entries: []Entry{{Code: "GMAIL1"}, {Code: "GMAIL2"}, {Code: "FB1"}}}
+
+			err := v.Remove(tt.code)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Remove(%q) error = %v, want %v", tt.code, err, tt.wantErr)
+			}
+			var got []string
+			for _, e := range v.Entries {
+				got = append(got, e.Code)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("after Remove(%q) codes = %v, want %v", tt.code, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestVaultFilterTags(t *testing.T) {
 	v := Vault{Entries: []Entry{
 		{Code: "GMAIL1", Tags: []string{"personal", "email"}},

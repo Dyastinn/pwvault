@@ -34,10 +34,10 @@ go run . ls -t email                  # has the tag "email" (exact)
 go run . ls -t "personal email"       # has both tags
 go run . ls -c gmail -t email         # both must match
 go run . gmail1                       # copy the password, clear it after 30s (several matches: lists them)
-go run . rm gmail1                    # asks [y/N] (does not delete yet)
+go run . rm gmail1                    # asks [y/N], then deletes the entry
 go run . reset                        # delete the vault AND all backups (asks you to type a phrase)
 ```
 
 Put quoted text after `-c` and `-t`. Passwords are never printed.
 
-Not built yet: real `rm` deletion, `edit`, `passwd`, `-l` / `--login`, `--clear N`.
+Not built yet: `edit`, `passwd`, `-l` / `--login`, `--clear N`.

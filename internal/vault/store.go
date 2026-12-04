@@ -8,6 +8,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"filippo.io/age"
 )
@@ -25,8 +27,54 @@ func Save(path, password string, v Vault) error {
 		return fmt.Errorf("encrypt vault: %w", err)
 	}
 
+	if err := backup(path); err != nil {
+		return fmt.Errorf("back up %s: %w", path, err)
+	}
 	if err := writeAtomic(path, encrypted); err != nil {
 		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}
+
+// backup copies the vault file at path into the backups folder, before Save
+// replaces it. On the first save there is no file yet, so there is nothing to copy.
+func backup(path string) error {
+	old, err := os.ReadFile(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	// The time is in the name, and sorts oldest first, which pruning will use.
+	name := "vault-" + time.Now().UTC().Format("2006-01-02T15-04-05.000000Z") + ".age"
+	dir := BackupDir(path)
+	if err := writeAtomic(filepath.Join(dir, name), old); err != nil {
+		return err
+	}
+	return pruneBackups(dir)
+}
+
+// maxBackups is how many backups are kept; older ones are deleted.
+const maxBackups = 10
+
+// pruneBackups deletes the oldest backups in dir until maxBackups are left.
+// Files that are not vault-*.age backups are left alone.
+func pruneBackups(dir string) error {
+	files, err := os.ReadDir(dir) // sorted by name, so oldest first
+	if err != nil {
+		return err
+	}
+	var names []string
+	for _, f := range files {
+		if strings.HasPrefix(f.Name(), "vault-") && strings.HasSuffix(f.Name(), ".age") {
+			names = append(names, f.Name())
+		}
+	}
+	for _, name := range names[:max(0, len(names)-maxBackups)] {
+		if err := os.Remove(filepath.Join(dir, name)); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -53,6 +101,28 @@ func Load(path, password string) (Vault, error) {
 		return Vault{}, fmt.Errorf("load vault: %w", err)
 	}
 	return v, nil
+}
+
+// DefaultPath returns where the vault file lives: ~/.pwvault/vault.age.
+func DefaultPath() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("find home folder: %w", err)
+	}
+	return filepath.Join(home, ".pwvault", "vault.age"), nil
+}
+
+// Exists reports whether a vault file is at path. Any error other than
+// "not found" is returned.
+func Exists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check %s: %w", path, err)
+	}
+	return true, nil
 }
 
 // BackupDir returns the backups folder that sits next to the vault at path.

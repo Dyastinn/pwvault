@@ -78,6 +78,19 @@ func (v *Vault) Find(query string) []Entry {
 	return v.FilterCode(query)
 }
 
+// Remove deletes the entry whose code matches exactly, ignoring case.
+// It returns ErrNotFound if there is no such entry.
+func (v *Vault) Remove(code string) error {
+	i := slices.IndexFunc(v.Entries, func(e Entry) bool {
+		return strings.EqualFold(e.Code, code)
+	})
+	if i < 0 {
+		return fmt.Errorf("%w %q", ErrNotFound, code)
+	}
+	v.Entries = slices.Delete(v.Entries, i, i+1)
+	return nil
+}
+
 // FindOne returns the single entry that query points to, using Find's rules.
 // It returns ErrNotFound if nothing matches and an *AmbiguousError if several do.
 func (v *Vault) FindOne(query string) (Entry, error) {

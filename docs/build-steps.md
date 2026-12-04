@@ -176,18 +176,18 @@ Goal: nothing leaks from the clipboard, a wrong entry can be removed, and a bad 
   - Do: `pwvault rm <code>` finds the entry the same way `pwvault <code>` does (several matches: list them and stop). Then it asks `delete GMAIL1? [y/N]`. Only `y` or `yes` goes ahead; anything else, including just Enter, cancels. For now it prints `would delete GMAIL1` and changes nothing.
   - Why: delete is the first command that destroys data, so build the safety question before the delete itself.
   - Check: `rm gmail1` asks. `n` or Enter prints `cancelled`. `y` prints `would delete GMAIL1`. The vault file is unchanged either way.
-- [ ] 5.3 `Vault.Remove` and `ErrNotFound`, with a test
+- [x] 5.3 `Vault.Remove` and `ErrNotFound`, with a test
   - Do: `Remove(code)` deletes the entry whose code matches exactly, ignoring case, and returns `ErrNotFound` if there is none. `ErrNotFound` already exists (added with `FindOne`). Table-driven test: found, found with different case, not found, and the other entries are left alone.
   - Why: exact match only, so a partial code can never remove the wrong entry. `rm` uses `Find` to turn a partial code into the full one first.
   - Check: the test table passes.
-- [ ] 5.4 Link `rm` to `Remove`
+- [x] 5.4 Link `rm` to `Remove`
   - Do: on `y`, call `Remove`, save the vault, and print `deleted GMAIL1`.
   - Check: `rm gmail1`, then `ls` no longer lists it. `cat ~/.pwvault/vault.age` is still noise. `rm nothere` prints `no entry matches "nothere"`.
-- [ ] 5.5 Copy the old file to `backups/` before each save
+- [x] 5.5 Copy the old file to `backups/` before each save
   - Do: in `Save`, before the new file replaces the old one, copy the current `vault.age` into `backups/` as `vault-<time>.age` (file `0600`, folder `0700`). Do nothing on the very first save, when there is no old file.
   - Why: a bad save or a mistaken `rm` would otherwise destroy the only copy.
   - Check: run `pwvault add` twice and see a file appear in `backups/`.
-- [ ] 5.6 Keep only the last 10
+- [x] 5.6 Keep only the last 10
   - Do: after copying, list `backups/`, sort by name (the time is in the name, so oldest sorts first), and delete all but the newest 10.
   - Why: without a limit, `backups/` grows with every save.
   - Check: a test with 12 saves leaves 10, each opening with its own password. Then run `add` a few times and count the files.

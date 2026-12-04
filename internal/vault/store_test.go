@@ -3,9 +3,11 @@ package vault
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
@@ -137,8 +139,19 @@ func TestSaveLeavesNoTempFile(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read dir: %v", err)
 	}
-	if len(files) != 1 || files[0].Name() != "vault.age" {
-		t.Errorf("folder holds %d files, want only vault.age", len(files))
+	for _, f := range files {
+		if f.Name() != "vault.age" && f.Name() != "backups" {
+			t.Errorf("folder holds unexpected file %s, want only vault.age and backups", f.Name())
+		}
+	}
+	backups, err := os.ReadDir(BackupDir(path))
+	if err != nil {
+		t.Fatalf("read backups: %v", err)
+	}
+	for _, f := range backups {
+		if !strings.HasPrefix(f.Name(), "vault-") || !strings.HasSuffix(f.Name(), ".age") {
+			t.Errorf("backups folder holds unexpected file %s", f.Name())
+		}
 	}
 
 	got, err := Load(path, testPassword)
@@ -190,6 +203,114 @@ func TestDelete(t *testing.T) {
 	for _, p := range []string{path, BackupDir(path)} {
 		if _, err := os.Stat(p); !errors.Is(err, os.ErrNotExist) {
 			t.Errorf("%s still exists", p)
+		}
+	}
+}
+
+func TestDefaultPath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	got, err := DefaultPath()
+	if err != nil {
+		t.Fatalf("DefaultPath() error = %v", err)
+	}
+	if want := filepath.Join(home, ".pwvault", "vault.age"); got != want {
+		t.Errorf("DefaultPath() = %q, want %q", got, want)
+	}
+}
+
+func TestExists(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "vault.age")
+
+	got, err := Exists(file)
+	if err != nil || got {
+		t.Errorf("Exists(missing) = %v, %v, want false, nil", got, err)
+	}
+
+	if err := os.WriteFile(file, []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	got, err = Exists(file)
+	if err != nil || !got {
+		t.Errorf("Exists(present) = %v, %v, want true, nil", got, err)
+	}
+}
+
+func TestSaveBacksUpOldVault(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.age")
+	first := Vault{Entries: []Entry{{Code: "GMAIL1"}}}
+	second := Vault{Entries: []Entry{{Code: "GMAIL1"}, {Code: "FB1"}}}
+
+	if err := Save(path, testPassword, first); err != nil {
+		t.Fatalf("first Save: %v", err)
+	}
+	if _, err := os.Stat(BackupDir(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("first save made a backup folder, want none (err = %v)", err)
+	}
+
+	if err := Save(path, testPassword, second); err != nil {
+		t.Fatalf("second Save: %v", err)
+	}
+	files, err := os.ReadDir(BackupDir(path))
+	if err != nil {
+		t.Fatalf("read backups: %v", err)
+	}
+	if len(files) != 1 {
+		t.Fatalf("got %d backups, want 1", len(files))
+	}
+
+	// The backup is the vault as it was before the second save.
+	backupPath := filepath.Join(BackupDir(path), files[0].Name())
+	got, err := Load(backupPath, testPassword)
+	if err != nil {
+		t.Fatalf("Load backup: %v", err)
+	}
+	if !reflect.DeepEqual(got, first) {
+		t.Errorf("backup = %+v, want %+v", got, first)
+	}
+
+	for p, want := range map[string]os.FileMode{backupPath: 0o600, BackupDir(path): 0o700} {
+		info, err := os.Stat(p)
+		if err != nil {
+			t.Fatalf("stat %s: %v", p, err)
+		}
+		if info.Mode().Perm() != want {
+			t.Errorf("%s: mode %o, want %o", p, info.Mode().Perm(), want)
+		}
+	}
+}
+
+func TestBackupsKeepOnlyTheNewest(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "vault.age")
+	password := func(n int) string { return fmt.Sprintf("fake-password-%d", n) }
+	code := func(n int) string { return fmt.Sprintf("E%d", n) }
+
+	// Save 12 times, each with its own password and its own entry.
+	for n := 1; n <= 12; n++ {
+		if err := Save(path, password(n), Vault{Entries: []Entry{{Code: code(n)}}}); err != nil {
+			t.Fatalf("Save %d: %v", n, err)
+		}
+	}
+
+	// Saves 2 to 12 each backed up the save before, 11 backups. The oldest is
+	// pruned, so what is left is the vault as saved by saves 2 to 11.
+	files, err := os.ReadDir(BackupDir(path))
+	if err != nil {
+		t.Fatalf("read backups: %v", err)
+	}
+	if len(files) != maxBackups {
+		t.Fatalf("got %d backups, want %d", len(files), maxBackups)
+	}
+	for i, f := range files {
+		n := i + 2
+		got, err := Load(filepath.Join(BackupDir(path), f.Name()), password(n))
+		if err != nil {
+			t.Fatalf("backup %d does not open with its own password: %v", i, err)
+		}
+		if len(got.Entries) != 1 || got.Entries[0].Code != code(n) {
+			t.Errorf("backup %d = %+v, want entry %s", i, got.Entries, code(n))
 		}
 	}
 }
