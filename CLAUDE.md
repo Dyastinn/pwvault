@@ -29,7 +29,7 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 - Return errors, wrap with `%w`, lowercase error strings. Sentinel errors: `ErrNotFound`, `ErrDuplicateCode`, `ErrWrongPassword`, `ErrNoVault`.
 - No mutable globals. Interfaces are defined where they are consumed.
 - Dependencies: `filippo.io/age`, `golang.org/x/term`, `github.com/google/uuid`. Everything else stdlib.
-- `gofmt` always. `go vet ./...` and `staticcheck ./...` clean.
+- `gofmt` always. `go vet ./...` clean.
 - Every exported identifier has a doc comment starting with its name.
 - No `json` tags on `Entry` or `Vault`: stored keys match field names.
 

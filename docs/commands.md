@@ -12,7 +12,13 @@ gofmt -w .        # format files in place
 go mod tidy       # fix dependencies after changing imports
 ```
 
-Before each commit: `gofmt -l .`, `go vet ./...`, `go test ./...`.
+Before each commit: `make check`.
+
+## Make
+
+`make check` runs `gofmt -w .`, `go vet ./...` and `go test ./...` in order, and stops at the first failure. Run it before each commit.
+
+`make build` runs the same format and vet steps (no tests), then compiles the program to `bin/pwvault`. `bin/` is in `.gitignore`.
 
 ## pwvault commands
 

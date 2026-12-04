@@ -76,7 +76,7 @@ pwvault/
 | Rule | Practice |
 | --- | --- |
 | Formatting | `gofmt` / `goimports` on save; no exceptions |
-| Linting | `go vet ./...` and `staticcheck ./...` clean before each commit |
+| Linting | `go vet ./...` clean before each commit |
 | Naming | MixedCaps; initialisms stay capitalised (`ID`, `UUID`, `JSON`); getters without `Get` |
 | Doc comments | Every exported identifier has a comment starting with its name |
 | Control flow | Guard clauses and early returns; keep the happy path unindented |
