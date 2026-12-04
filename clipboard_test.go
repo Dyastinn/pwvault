@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"testing"
 	"time"
 )
@@ -75,8 +76,25 @@ func TestChooseTool(t *testing.T) {
 
 func TestWaitAndClear(t *testing.T) {
 	c := &fakeClipboard{text: "fake-password-123"}
-	if err := waitAndClear(c, time.Millisecond); err != nil {
+	if err := waitAndClear(context.Background(), c, time.Millisecond); err != nil {
 		t.Fatalf("waitAndClear() error = %v", err)
+	}
+	if c.text != "" {
+		t.Errorf("clipboard holds %q, want it empty", c.text)
+	}
+}
+
+func TestWaitAndClearCancelled(t *testing.T) {
+	c := &fakeClipboard{text: "fake-password-123"}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel() // like Ctrl+C before the wait is over
+
+	start := time.Now()
+	if err := waitAndClear(ctx, c, time.Hour); err != nil {
+		t.Fatalf("waitAndClear() error = %v", err)
+	}
+	if time.Since(start) > time.Second {
+		t.Error("waitAndClear did not stop when cancelled")
 	}
 	if c.text != "" {
 		t.Errorf("clipboard holds %q, want it empty", c.text)

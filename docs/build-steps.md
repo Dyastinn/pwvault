@@ -168,41 +168,92 @@ Goal: `pwvault gmail1` puts the password on the clipboard.
 
 Goal: nothing leaks from the clipboard, a wrong entry can be removed, and a bad save cannot destroy the vault.
 
-- [ ] 5.1 Clear on Ctrl+C
-  - Do: catch the interrupt signal during the wait and clear the clipboard before exiting. (Revisit when the clear becomes detached in step 6.)
+- [x] 5.1 Clear on Ctrl+C
+  - Do: catch Ctrl+C (and a closed terminal) during the wait, stop waiting, and clear the clipboard before exiting. Revisit when the clear becomes detached in step 6.
+  - Why: without it, pressing Ctrl+C leaves the password on the clipboard indefinitely.
   - Check: run `pwvault <code>`, press Ctrl+C, and the clipboard is empty.
 - [ ] 5.2 `rm` command: asks `[y/N]`, deletes nothing yet
+  - Do: `pwvault rm <code>` finds the entry the same way `pwvault <code>` does (several matches: list them and stop). Then it asks `delete GMAIL1? [y/N]`. Only `y` or `yes` goes ahead; anything else, including just Enter, cancels. For now it prints `would delete GMAIL1` and changes nothing.
+  - Why: delete is the first command that destroys data, so build the safety question before the delete itself.
+  - Check: `rm gmail1` asks. `n` or Enter prints `cancelled`. `y` prints `would delete GMAIL1`. The vault file is unchanged either way.
 - [ ] 5.3 `Vault.Remove` and `ErrNotFound`, with a test
+  - Do: `Remove(code)` deletes the entry whose code matches exactly, ignoring case, and returns `ErrNotFound` if there is none. Add `ErrNotFound` to `errors.go`. Table-driven test: found, found with different case, not found, and the other entries are left alone.
+  - Why: exact match only, so a partial code can never remove the wrong entry. `rm` uses `Find` to turn a partial code into the full one first.
+  - Check: the test table passes.
 - [ ] 5.4 Link `rm` to `Remove`
+  - Do: on `y`, call `Remove`, save the vault, and print `deleted GMAIL1`.
+  - Check: `rm gmail1`, then `ls` no longer lists it. `cat ~/.pwvault/vault.age` is still noise. `rm nothere` prints `no entry matches "nothere"`.
 - [ ] 5.5 Copy the old file to `backups/` before each save
+  - Do: in `Save`, before the new file replaces the old one, copy the current `vault.age` into `backups/` as `vault-<time>.age` (file `0600`, folder `0700`). Do nothing on the very first save, when there is no old file.
+  - Why: a bad save or a mistaken `rm` would otherwise destroy the only copy.
   - Check: run `pwvault add` twice and see a file appear in `backups/`.
 - [ ] 5.6 Keep only the last 10
+  - Do: after copying, list `backups/`, sort by name (the time is in the name, so oldest sorts first), and delete all but the newest 10.
+  - Why: without a limit, `backups/` grows with every save.
   - Check: a test with 12 saves leaves 10, each opening with its own password. Then run `add` a few times and count the files.
-
-(Why and Check lines for Steps 5 to 7 are written when we reach them, so they
-match what you know by then.)
 
 ## Step 6: Detached clear
 
 Goal: the prompt returns right away and the clipboard still clears.
 
 - [ ] 6.1 Read the clipboard back; the blocking clear prints whether it still holds the password
+  - Do: add `Read() (string, error)` to `Clipboard`. The real one runs the read side of the tool in use: `wl-paste -n`, `xclip -selection clipboard -o`, `xsel --clipboard --output`, or `powershell.exe -NoProfile -Command Get-Clipboard` on WSL. Trim the trailing newline that PowerShell adds. The fake returns what it holds. After the wait, print `still holds the password` or `changed`, then clear as before. Never print the password itself.
+  - Why: before clearing, you need to know if the clipboard still holds the password. If you copied something else since, wiping it would be a surprise.
+  - Check: copy, wait, and it prints `still holds the password`. Copy something else during the wait and it prints `changed`.
 - [ ] 6.2 Clearer logic: clear only if it still matches (tested with the fake)
+  - Do: `clearIfUnchanged(c, password)` reads the clipboard and clears it only if it equals the password. Table-driven test with the fake: still the password (cleared), something else (left alone), empty (left alone).
+  - Why: this is the rule that matters most, and it is easy to get wrong, so it gets its own function and tests.
+  - Check: the test table passes.
 - [ ] 6.3 Link the clearer into the blocking clear
+  - Do: `waitAndClear` ends with `clearIfUnchanged` instead of clearing blindly.
+  - Check: copy a password, copy other text during the wait, and the other text is still there afterwards. Without that, the password is gone.
 - [ ] 6.4 The hidden `__clear` command: reads the password from stdin, prints `would clear`
+  - Do: `pwvault __clear <seconds>` reads the password from stdin (not an argument), waits, then prints `would clear`. It is not in the usage message.
+  - Why: this is the program that will keep running after the terminal returns. Build it on its own first. The password comes in over stdin so it never shows in `ps`.
+  - Check: `printf 'fake' | pwvault __clear 2` prints `would clear` after 2 seconds.
 - [ ] 6.5 Link `__clear` to the clearer and start it detached with `setsid`
+  - Do: after copying, `pwvault` runs itself with `exec.Command(os.Args[0], "__clear", seconds)`, writes the password to its stdin, sets `SysProcAttr{Setsid: true}` so it survives the terminal closing, and exits. `__clear` calls `clearIfUnchanged`. Decide then whether the Ctrl+C handler from 5.1 is still needed in the main process.
+  - Why: the prompt comes back immediately, and the clipboard still clears.
+  - Check: `pwvault <code>` returns the prompt at once. After the wait the clipboard is empty. Close the terminal right after copying and it still empties.
 - [ ] 6.6 `config.json` with the 30-second default
+  - Do: `~/.pwvault/config.json` holds `{"clear_seconds": 30}`, loaded into a struct. A missing file gives the default of 30. A file that is broken, or a value of zero or less, is an error. Tests: default, value from the file, bad value.
+  - Why: the wait time is a setting, not something to recompile for. It replaces the `clearAfter` constant.
+  - Check: set it to 5, run `pwvault <code>`, and the clipboard clears after 5 seconds.
 - [ ] 6.7 `--clear N`
+  - Do: `pwvault <code> --clear 5` overrides the wait for one run. Go's `flag` package stops reading flags at the first word that is not a flag, so first write a small helper that splits the code from the flags. `edit` reuses it in step 7. Test it with the flag before and after the code.
+  - Why: sometimes you want a longer or shorter wait without editing the config.
+  - Check: `pwvault gmail1 --clear 5` and `pwvault --clear 5 gmail1` both clear after 5 seconds.
 
 ## Step 7: Edit flow
 
+Goal: change or fix an entry, change the master password, and use the username-first login flow.
+
 - [ ] 7.1 `edit` command: arg splitting, prints the code and flags it got
+  - Do: `pwvault edit <code> [-p] [-n "notes"] [-t "tags"]`, with the flags before or after the code (reuse the helper from 6.7). Use `fs.Visit` to learn which flags were actually given, so `-t ""` means clear the tags and leaving `-t` out means leave them alone. Print what it got and change nothing.
+  - Why: the flag rules are the tricky part, so get them right before anything is saved.
+  - Check: `edit gmail1 -t "a b" -p` prints the code, `tags: a b` and `password: yes`. `edit gmail1 -t ""` prints `tags: (cleared)`. `edit gmail1` with no flags prints that it has none.
 - [ ] 7.2 `Vault.Update` (bumps `UpdatedAt`), with a test
+  - Do: `Update(code, fn func(*Entry)) error` finds the entry by exact code (ignoring case), runs `fn` on it, and sets `UpdatedAt`. It returns `ErrNotFound` if there is no such code, and `ErrDuplicateCode` if `fn` changed the code to one that already exists. Table-driven test.
+  - Why: like `Add` and `Remove`, the rules for changing an entry belong in `vault`, not in `main`.
+  - Check: the test table passes: a field changes, `UpdatedAt` moves forward, other entries are untouched, and the error cases return the right errors.
 - [ ] 7.3 Link `edit -n`, then `-t`, then `-p`
+  - Do: one flag at a time. `-n` sets the notes. `-t` runs the text through `ParseTags`. `-p` asks for the new password with the hidden prompt, and it is never an argument. Save, then print `updated GMAIL1: notes, tags, password`, listing only what changed.
+  - Check: after each flag, `ls` shows the change. The password change shows up when you run `pwvault gmail1` and paste.
 - [ ] 7.4 Interactive edit with no flags
+  - Do: `pwvault edit gmail1` asks for each field in turn and shows the current value. Enter keeps it. The password prompt is hidden, and Enter keeps the current password.
+  - Why: for when you want to change several things and don't want to remember the flags.
+  - Check: press Enter on every question and nothing changes. Change one field and only that one changes.
 - [ ] 7.5 `passwd` command: asks old and new password, prints `would change`
+  - Do: `pwvault passwd` asks for the old master password, then the new one twice. It prints `would change` and saves nothing.
+  - Why: this command re-encrypts the whole vault, so the prompts come first, before anything risky.
+  - Check: a wrong old password gives `wrong password`. Two different new passwords are refused. An empty new password is refused.
 - [ ] 7.6 Link `passwd`: save the vault with the new password
+  - Do: load with the old password, save with the new one. Old backups stay encrypted with the old password, so the message says so.
+  - Check: the old password is now refused, the new one works, and `cat ~/.pwvault/vault.age` is still noise.
 - [ ] 7.7 The `-l` / `--login` flow (username, Enter, password)
+  - Do: `pwvault <code> -l` copies the username and prints `username copied, press Enter for the password`. When you press Enter it copies the password and starts the clear. If Enter never comes, give up after a few minutes and clear the clipboard.
+  - Why: login pages that ask for the username first need two pastes.
+  - Check: run it, paste the username, press Enter, paste the password. The clipboard clears after the wait.
 
 ---
 

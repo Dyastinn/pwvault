@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -64,8 +65,11 @@ func newClipboard() (Clipboard, error) {
 	return tool, nil
 }
 
-// waitAndClear blocks for d, then empties the clipboard.
-func waitAndClear(c Clipboard, d time.Duration) error {
-	time.Sleep(d)
+// waitAndClear blocks until d has passed or ctx is cancelled, then empties the clipboard.
+func waitAndClear(ctx context.Context, c Clipboard, d time.Duration) error {
+	select {
+	case <-time.After(d):
+	case <-ctx.Done():
+	}
 	return c.Copy("")
 }

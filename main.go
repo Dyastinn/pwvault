@@ -2,13 +2,16 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"text/tabwriter"
 	"time"
 
@@ -68,12 +71,24 @@ func cmdGet(code string) error {
 	if err != nil {
 		return err
 	}
+
+	// Without this, Ctrl+C or a closed terminal kills the program during the wait
+	// and the password stays on the clipboard. With it, those signals cancel ctx
+	// instead, so the wait ends early and the clipboard is still cleared.
+	// It is set up before Copy so there is no gap. kill -9 still cannot be caught.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
+	defer stop()
+
 	if err := clip.Copy(e.Password); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied password of %s (user: %s), clearing in %s\n", e.Code, e.Username, clearAfter)
-	if err := waitAndClear(clip, clearAfter); err != nil {
+	if err := waitAndClear(ctx, clip, clearAfter); err != nil {
 		return err
+	}
+	if ctx.Err() != nil {
+		fmt.Fprintln(os.Stderr, "interrupted, clipboard cleared")
+		return nil
 	}
 	fmt.Fprintln(os.Stderr, "clipboard cleared")
 	return nil
