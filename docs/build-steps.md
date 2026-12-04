@@ -116,7 +116,7 @@ order to learn them in.)
 - [x] 3.5 Link `add` to `Vault.Add` and `Save`
   - Do: a duplicate code is asked again. Print `added GMAIL1 [personal, email]`.
   - Check: add one, `cat ~/.pwvault/vault.age`: still noise. Add the same code in lowercase: asked again.
-- [ ] 3.6 `pwvault ls` command
+- [x] 3.6 `pwvault ls` command
   - Do: load the vault and print each code, one per line. Never print passwords.
   - Why: see what you have stored, with the simplest output first.
   - Check: add three entries, `ls` prints three codes.

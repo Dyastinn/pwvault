@@ -70,10 +70,18 @@ type session struct {
 }
 
 // openVault asks for the master password and loads the vault.
+// It checks the file exists first, so a missing vault fails before any prompt.
 func openVault() (*session, error) {
 	path, err := vaultPath()
 	if err != nil {
 		return nil, err
+	}
+	found, err := fileExists(path)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, fmt.Errorf("%w: run `pwvault init` first", vault.ErrNoVault)
 	}
 	master, err := promptPassword("Master password: ")
 	if err != nil {
