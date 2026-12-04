@@ -164,43 +164,45 @@ Goal: `pwvault gmail1` puts the password on the clipboard.
   - Why: the simplest version of auto-clear, to prove the idea.
   - Check: after the wait, the clipboard is empty.
 
-## Step 5: Detached clear
+## Step 5: Safe to use (version 1)
 
-Goal: the prompt returns right away and the clipboard still clears.
+Goal: nothing leaks from the clipboard, a wrong entry can be removed, and a bad save cannot destroy the vault.
 
-- [ ] 5.1 Read the clipboard through PowerShell; the blocking clear prints whether it still holds the password
-- [ ] 5.2 Clearer logic: clear only if it still matches (tested with the fake)
-- [ ] 5.3 Link the clearer into the blocking clear
-- [ ] 5.4 The hidden `__clear` command: reads the password from stdin, prints `would clear`
-- [ ] 5.5 Link `__clear` to the clearer and start it detached with `setsid`
-- [ ] 5.6 `config.json` with the 30-second default
-- [ ] 5.7 `--clear N`
-- [ ] 5.8 Clear on Ctrl+C
+- [ ] 5.1 Clear on Ctrl+C
+  - Do: catch the interrupt signal during the wait and clear the clipboard before exiting. (Revisit when the clear becomes detached in step 6.)
+  - Check: run `pwvault <code>`, press Ctrl+C, and the clipboard is empty.
+- [ ] 5.2 `rm` command: asks `[y/N]`, deletes nothing yet
+- [ ] 5.3 `Vault.Remove` and `ErrNotFound`, with a test
+- [ ] 5.4 Link `rm` to `Remove`
+- [ ] 5.5 Copy the old file to `backups/` before each save
+  - Check: run `pwvault add` twice and see a file appear in `backups/`.
+- [ ] 5.6 Keep only the last 10
+  - Check: a test with 12 saves leaves 10, each opening with its own password. Then run `add` a few times and count the files.
 
 (Why and Check lines for Steps 5 to 7 are written when we reach them, so they
 match what you know by then.)
 
-## Step 6: Edit flow
+## Step 6: Detached clear
 
-- [ ] 6.1 `rm` command: asks `[y/N]`, deletes nothing yet
-- [ ] 6.2 `Vault.Remove` and `ErrNotFound`, with a test
-- [ ] 6.3 Link `rm` to `Remove`
-- [ ] 6.4 `edit` command: arg splitting, prints the code and flags it got
-- [ ] 6.5 `Vault.Update` (bumps `UpdatedAt`), with a test
-- [ ] 6.6 Link `edit -n`, then `-t`, then `-p`
-- [ ] 6.7 Interactive edit with no flags
-- [ ] 6.8 `passwd` command: asks old and new password, prints `would change`
-- [ ] 6.9 Link `passwd`: save the vault with the new password
-- [ ] 6.10 The `-l` / `--login` flow (username, Enter, password)
+Goal: the prompt returns right away and the clipboard still clears.
 
-## Step 7: Backups
+- [ ] 6.1 Read the clipboard back; the blocking clear prints whether it still holds the password
+- [ ] 6.2 Clearer logic: clear only if it still matches (tested with the fake)
+- [ ] 6.3 Link the clearer into the blocking clear
+- [ ] 6.4 The hidden `__clear` command: reads the password from stdin, prints `would clear`
+- [ ] 6.5 Link `__clear` to the clearer and start it detached with `setsid`
+- [ ] 6.6 `config.json` with the 30-second default
+- [ ] 6.7 `--clear N`
 
-The command already exists: every `add`, `rm` and `edit` saves.
+## Step 7: Edit flow
 
-- [ ] 7.1 Copy the old file to `backups/` before each save
-  - Check: run `pwvault add` twice and see a file appear in `backups/`.
-- [ ] 7.2 Keep only the last 10
-  - Check: a test with 12 saves leaves 10, each opening with its own password. Then run `add` a few times and count the files.
+- [ ] 7.1 `edit` command: arg splitting, prints the code and flags it got
+- [ ] 7.2 `Vault.Update` (bumps `UpdatedAt`), with a test
+- [ ] 7.3 Link `edit -n`, then `-t`, then `-p`
+- [ ] 7.4 Interactive edit with no flags
+- [ ] 7.5 `passwd` command: asks old and new password, prints `would change`
+- [ ] 7.6 Link `passwd`: save the vault with the new password
+- [ ] 7.7 The `-l` / `--login` flow (username, Enter, password)
 
 ---
 
@@ -213,6 +215,6 @@ The command already exists: every `add`, `rm` and `edit` saves.
 | 2 | `pwvault init` creates a file that `cat` shows as unreadable |
 | 3 | You can add 3 entries and list them filtered by tag |
 | 4 | `pwvault gmail1` and a paste into the Gmail login work end to end |
-| 5 | The prompt returns instantly and the clipboard empties after the timeout, even if the terminal is closed early |
-| 6 | `pwvault edit gmail1 -t "personal email" -p` changes only those fields and prints what changed |
-| 7 | A deliberately corrupted `vault.age` can be replaced by the latest backup and opened |
+| 5 | Ctrl+C empties the clipboard, `rm` deletes an entry, and a deliberately corrupted `vault.age` can be replaced by the latest backup and opened |
+| 6 | The prompt returns instantly and the clipboard empties after the timeout, even if the terminal is closed early |
+| 7 | `pwvault edit gmail1 -t "personal email" -p` changes only those fields and prints what changed |
