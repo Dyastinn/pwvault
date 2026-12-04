@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -47,7 +46,7 @@ func run(args []string) error {
 	}
 }
 
-// cmdRm asks before deleting an entry. For now it deletes nothing.
+// cmdRm asks, then deletes one entry and saves the vault.
 func cmdRm(args []string) error {
 	if len(args) != 1 {
 		return errors.New("usage: pwvault rm <code>")
@@ -69,7 +68,13 @@ func cmdRm(args []string) error {
 		fmt.Fprintln(os.Stderr, "cancelled")
 		return nil
 	}
-	fmt.Fprintf(os.Stderr, "would delete %s\n", e.Code)
+	if err := s.vault.Remove(e.Code); err != nil {
+		return err
+	}
+	if err := vault.Save(s.path, s.master, s.vault); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "deleted %s\n", e.Code)
 	return nil
 }
 
@@ -114,27 +119,6 @@ func cmdGet(code string) error {
 	return nil
 }
 
-// vaultPath returns where the vault file lives: ~/.pwvault/vault.age.
-func vaultPath() (string, error) {
-	home, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("find home folder: %w", err)
-	}
-	return filepath.Join(home, ".pwvault", "vault.age"), nil
-}
-
-// fileExists reports whether path exists. Any error other than "not found" is returned.
-func fileExists(path string) (bool, error) {
-	_, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	if err != nil {
-		return false, fmt.Errorf("check %s: %w", path, err)
-	}
-	return true, nil
-}
-
 // session is an unlocked vault: what a command needs to read it and save it back.
 type session struct {
 	path   string
@@ -145,11 +129,11 @@ type session struct {
 // openVault asks for the master password and loads the vault.
 // It checks the file exists first, so a missing vault fails before any prompt.
 func openVault() (*session, error) {
-	path, err := vaultPath()
+	path, err := vault.DefaultPath()
 	if err != nil {
 		return nil, err
 	}
-	found, err := fileExists(path)
+	found, err := vault.Exists(path)
 	if err != nil {
 		return nil, err
 	}
@@ -167,18 +151,13 @@ func openVault() (*session, error) {
 	return &session{path: path, master: master, vault: v}, nil
 }
 
-// save writes the vault back, encrypted with the same master password.
-func (s *session) save() error {
-	return vault.Save(s.path, s.master, s.vault)
-}
-
 // cmdInit creates a new, empty vault. It refuses if one already exists.
 func cmdInit() error {
-	path, err := vaultPath()
+	path, err := vault.DefaultPath()
 	if err != nil {
 		return err
 	}
-	found, err := fileExists(path)
+	found, err := vault.Exists(path)
 	if err != nil {
 		return err
 	}
@@ -225,54 +204,41 @@ func cmdAdd() error {
 		}
 	}
 
-	if err := s.save(); err != nil {
+	if err := vault.Save(s.path, s.master, s.vault); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "added %s [%s]\n", e.Code, strings.Join(e.Tags, ", "))
 	return nil
 }
 
-// lsFilter is what the flags after "ls" ask for.
-type lsFilter struct {
-	code string   // -c: the code must contain this text, ignoring case
-	tags []string // -t: the entry must have all of these tags
-}
-
-// parseLsArgs reads -c "text" and -t "tags". A flag left out asks for nothing.
-func parseLsArgs(args []string) (lsFilter, error) {
+// cmdLs prints every entry that matches -c and -t as a table. A flag left out
+// asks for nothing. It never prints passwords.
+func cmdLs(args []string) error {
 	fs := flag.NewFlagSet("ls", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // main prints the error
-	code := fs.String("c", "", "part of the code to look for")
-	tags := fs.String("t", "", "tags the entry must have")
+	code := fs.String("c", "", "the code must contain this text, ignoring case")
+	tagsText := fs.String("t", "", "the entry must have all of these tags")
 	if err := fs.Parse(args); err != nil {
-		return lsFilter{}, err
+		return err
 	}
 	if fs.NArg() > 0 {
-		return lsFilter{}, fmt.Errorf("unexpected argument %q (put the text after -c or -t in quotes)", fs.Arg(0))
+		return fmt.Errorf("unexpected argument %q (put the text after -c or -t in quotes)", fs.Arg(0))
 	}
-
-	parsed, err := vault.ParseTags(*tags)
-	if err != nil {
-		return lsFilter{}, err
-	}
-	return lsFilter{code: strings.TrimSpace(*code), tags: parsed}, nil
-}
-
-// cmdLs prints every entry that matches the filter as a table. It never prints passwords.
-func cmdLs(args []string) error {
-	filter, err := parseLsArgs(args)
+	tags, err := vault.ParseTags(*tagsText)
 	if err != nil {
 		return err
 	}
+
 	s, err := openVault()
 	if err != nil {
 		return err
 	}
+	byCode := vault.Vault{Entries: s.vault.FilterCode(strings.TrimSpace(*code))}
 
 	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 1, ' ', tabwriter.Debug) // Debug draws "|" between columns
 	fmt.Fprintln(tw, "CODE\tUSERNAME\tNOTES\tTAGS\tUPDATED")
 	now := time.Now()
-	for _, e := range applyFilter(s.vault, filter) {
+	for _, e := range byCode.FilterTags(tags) {
 		days := max(0, int(now.Sub(e.UpdatedAt).Hours()/24)) // a future time counts as 0
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%dd ago\n",
 			e.Code, e.Username, e.Notes, strings.Join(e.Tags, ", "), days)
@@ -280,22 +246,16 @@ func cmdLs(args []string) error {
 	return tw.Flush()
 }
 
-// applyFilter keeps the entries that match both -c and -t. A part left empty keeps everything.
-func applyFilter(v vault.Vault, f lsFilter) []vault.Entry {
-	byCode := vault.Vault{Entries: v.FilterCode(f.code)}
-	return byCode.FilterTags(f.tags)
-}
-
 // resetPhrase is what the user must type, exactly, to confirm a reset.
 const resetPhrase = "I CONFIRM TO DELETE THE VAULT"
 
 // cmdReset deletes the vault and all its backups after the user types resetPhrase.
 func cmdReset() error {
-	path, err := vaultPath()
+	path, err := vault.DefaultPath()
 	if err != nil {
 		return err
 	}
-	found, err := fileExists(path)
+	found, err := vault.Exists(path)
 	if err != nil {
 		return err
 	}
