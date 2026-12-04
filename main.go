@@ -235,7 +235,7 @@ func cmdReset() error {
 	fmt.Fprintln(os.Stderr, "This permanently deletes the vault and ALL its backups:")
 	fmt.Fprintln(os.Stderr, "  vault:   ", path)
 	fmt.Fprintln(os.Stderr, "  backups: ", vault.BackupDir(path))
-	answer, err := promptLine(bufio.NewReader(os.Stdin), "Type "+resetPhrase+" to confirm: ")
+	answer, err := promptLine(bufio.NewReader(os.Stdin), fmt.Sprintf("Type %q to confirm: ", resetPhrase))
 	if err != nil {
 		return err
 	}
