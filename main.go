@@ -25,7 +25,7 @@ func main() {
 // run returns errors instead of exiting; only main picks the exit code.
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: pwvault init | add | ls | reset")
+		return errors.New("usage: pwvault init | add | ls | reset | <code>")
 	}
 
 	switch args[0] {
@@ -38,8 +38,29 @@ func run(args []string) error {
 	case "reset":
 		return cmdReset()
 	default:
-		return fmt.Errorf("unknown command %q", args[0])
+		return cmdGet(args[0])
 	}
+}
+
+// cmdGet handles "pwvault <code>". For now it only prints the matching code, never a password.
+func cmdGet(code string) error {
+	s, err := openVault()
+	if err != nil {
+		return err
+	}
+	matches := s.vault.Find(code)
+	if len(matches) == 0 {
+		return fmt.Errorf("no entry matches %q", code)
+	}
+	if len(matches) > 1 {
+		fmt.Fprintf(os.Stderr, "several entries match %q:\n", code)
+		for _, e := range matches {
+			fmt.Fprintln(os.Stderr, " ", e.Code)
+		}
+		return errors.New("type the full code")
+	}
+	fmt.Fprintln(os.Stderr, matches[0].Code)
+	return nil
 }
 
 // vaultPath returns where the vault file lives: ~/.pwvault/vault.age.

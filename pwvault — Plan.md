@@ -54,9 +54,9 @@ The code follows standard Go style: `gofmt`, two packages (CLI in `main`, core i
 pwvault/
   go.mod                     module github.com/<you>/pwvault
   main.go                    dispatch, map errors to exit codes
-  commands.go                init, add, ls, show, edit, rm, passwd, get
+  commands.go                init, add, ls, edit, rm, passwd, get
   args.go                    pull out positional code, then flag.Parse
-  prompt.go                  hidden password prompt, picker, y/N confirm
+  prompt.go                  hidden password prompt, y/N confirm
   clipboard.go               Clipboard interface, clip.exe, detached clearer
   config.go                  load config.json with defaults
   main_test.go
@@ -191,12 +191,11 @@ Eight commands; `pwvault <code>` is the daily one. Every command asks for the ma
 | `pwvault <x> --clear N` | Override clear timeout for this call |
 | `pwvault add` | Add an entry (interactive) |
 | `pwvault ls [-t "tags"]` | List entries, optional AND tag filter |
-| `pwvault show <x>` | All fields except the password |
 | `pwvault edit <x> [-p] [-n ".."] [-t ".."]` | Edit fields; no flags = full interactive |
 | `pwvault rm <x>` | Delete after `[y/N]` confirm |
 | `pwvault passwd` | Change master password |
 
-**Lookup order for `<x>`:** exact code, then partial match on code, then a numbered picker if several match.
+**Lookup order for `<x>`:** exact code, then partial match on code, then, if several match, a list of them and the user types the full code.
 
 ### Init
 
@@ -238,10 +237,11 @@ Several matches:
 ```
 $ pwvault sap
 Master password: ********
-  1) SAP11   jgmayo    [work, sap]
-  2) SAP12   jgmayo    [work, sap]
-  3) SAPQAS  jgmayo_t  [work, sap]
-Pick: 2
+several entries match "sap":
+  SAP11
+  SAP12
+  SAPQAS
+type the full code
 ```
 
 No match: `no entry matches "sapp"`, nothing copied.
@@ -256,18 +256,6 @@ SAP11    jgmayo     Work SAP dev   work, sap   85d ago
 ```
 
 Passwords are never printed.
-
-### Show
-
-```
-$ pwvault show sap11
-Code:     SAP11
-Username: jgmayo
-Notes:    PRD client 300
-Tags:     work, sap
-Created:  2026-12-01
-Updated:  2026-12-01
-```
 
 ### Edit
 
@@ -382,7 +370,7 @@ Six steps, each usable on its own; start with the encrypted vault.
 ### 2. Basic commands
 
 - `Add`, `FilterTags`, tag parsing (`strings.Fields`, lowercase, dedupe), case-insensitive code check with `strings.EqualFold`.
-- `pwvault add`, `pwvault ls [-t]` with `text/tabwriter` for aligned columns, `pwvault show`.
+- `pwvault add`, `pwvault ls [-t]` with `text/tabwriter` for aligned columns.
 - Relative "85d ago" formatting in a small helper.
 - **Tests:** table-driven tag parsing (`"Work SAP"`, `"  work  work "`, `""`); duplicate code in different case rejected.
 - **Done when:** you can add three entries and list them filtered by tag.
@@ -390,7 +378,7 @@ Six steps, each usable on its own; start with the encrypted vault.
 ### 3. Get
 
 - `Find` with lookup order: exact code, then partial match on code.
-- Numbered picker on several matches; `no entry matches` on none.
+- List the matches and stop on several; `no entry matches` on none.
 - `clipboard` file: `Copy` pipes to `clip.exe` via `exec.Command` and stdin, no trailing newline.
 - First version clears in the foreground (sleep, then clear) to prove the flow.
 - **Tests:** table-driven `Find` (exact beats partial, case-insensitive, no match); fake clipboard records what was copied.

@@ -142,29 +142,25 @@ order to learn them in.)
 
 Goal: `pwvault gmail1` puts the password on the clipboard.
 
-- [ ] 4.1 `pwvault <code>` command
+- [x] 4.1 `pwvault <code>` command
   - Do: any unknown first word is a code. Print `looking for gmail`.
   - Check: `pwvault gmail` prints it.
-- [ ] 4.2 `Find` (exact match, then partial)
+- [x] 4.2 `Find` (exact match, then partial)
   - Do: a table-driven test.
   - Why: `gmail` should find `GMAIL1` if it is the only match.
   - Check: the test table passes.
-- [ ] 4.3 Link `pwvault <code>` to `Find`
+- [x] 4.3 Link `pwvault <code>` to `Find`
   - Do: print the matched code only, never the password.
   - Check: `pwvault gmail` prints `GMAIL1`.
-- [ ] 4.4 The numbered picker for several matches
-  - Check: `pwvault gmail` with three matches shows a list, asks, and prints the chosen code.
-- [ ] 4.5 `pwvault show`
-  - Do: use `Find`, print every field except the password.
-  - Check: `pwvault show gmail1` prints the entry with no password.
-- [ ] 4.6 `pwvault <code>` says what it would copy
-  - Do: print `would copy password of GMAIL1`.
-- [ ] 4.7 The `Clipboard` interface, a fake for tests, and `clip.exe`
+- [x] 4.4 Several matches: list them and stop
+  - Do: show every matching code, then exit with `type the full code`. No picker; the user types the code again.
+  - Check: `pwvault gmail` with three matches lists them, and `pwvault gmail2` then finds one.
+- [ ] 4.5 The `Clipboard` interface, a fake for tests, and `clip.exe`
   - Why: tests must not need Windows, so a fake records what was copied.
   - Check: a test copies through the fake and reads it back.
-- [ ] 4.8 Link: `pwvault <code>` copies the password
+- [ ] 4.6 Link: `pwvault <code>` copies the password
   - Check: run it, paste into a text field.
-- [ ] 4.9 Clear the clipboard after a wait that blocks the terminal
+- [ ] 4.7 Clear the clipboard after a wait that blocks the terminal
   - Why: the simplest version of auto-clear, to prove the idea.
   - Check: after the wait, the clipboard is empty.
 

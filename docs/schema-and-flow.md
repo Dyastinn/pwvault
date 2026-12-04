@@ -113,16 +113,17 @@ Anywhere a command takes a code, pwvault tries these in order and stops at the f
 1. **Exact code.** `gmail1` finds `GMAIL1`, ignoring case.
 2. **Partial match on the code.** `gmail` finds `GMAIL1`, `GMAIL2`, `GMAIL3`.
    - One match: use it.
-   - Several matches: show a numbered list and ask which one.
+   - Several matches: list them and stop. Type the full code to pick one.
    - No match: `no entry matches "gmal"`, nothing is copied.
 
 ```
 $ pwvault gmail
 Master password: ********
-  1) GMAIL1  jane    [personal, email]
-  2) GMAIL2  jane    [personal, email]
-  3) GMAIL3  jane_w  [personal, email]
-Pick: 2
+several entries match "gmail":
+  GMAIL1
+  GMAIL2
+  GMAIL3
+type the full code
 ```
 
 ---
@@ -167,7 +168,7 @@ The swap step means a crash mid-save cannot damage the old vault.
 Unlock
   |
   v
-Find the entry (exact, then partial, then the picker)
+Find the entry (exact, then partial, then the list of matches)
   |-- no match --> "no entry matches ..."   (stop, nothing copied)
   v
 Copy the password with clip.exe
@@ -213,7 +214,6 @@ For login forms where you paste the username, then the password.
 | `pwvault reset`                      | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed.   | deletes it     |
 | `pwvault add`                        | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes          |
 | `pwvault ls [-c "code"] [-t "tags"]` | Table of code, username, notes, tags, last updated. -c: code contains the text. -t: has all the tags. Never shows passwords.     | no             |
-| `pwvault show <code>`                | Every field except the password.                                                                    | no             |
 | `pwvault edit <code> [flags]`        | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes          |
 | `pwvault rm <code>`                  | Asks `Delete GMAIL2 (jane)? [y/N]`. Only `y` deletes.                                              | yes            |
 | `pwvault passwd`                     | Asks for current and new master password, then re-encrypts the file.                                | re-encrypts    |

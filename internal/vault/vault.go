@@ -63,6 +63,21 @@ func (v *Vault) FilterCode(text string) []Entry {
 	})
 }
 
+// Find looks up a code. An exact match (ignoring case) is returned alone.
+// Otherwise it returns every entry whose code contains query, or nil if none do.
+func (v *Vault) Find(query string) []Entry {
+	query = strings.TrimSpace(query)
+	if query == "" {
+		return nil
+	}
+	for _, e := range v.Entries {
+		if strings.EqualFold(e.Code, query) {
+			return []Entry{e}
+		}
+	}
+	return v.FilterCode(query)
+}
+
 // filter returns the entries for which keep is true, or nil if there are none.
 func (v *Vault) filter(keep func(Entry) bool) []Entry {
 	var out []Entry

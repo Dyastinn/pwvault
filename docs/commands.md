@@ -38,4 +38,4 @@ go run . reset                        # delete the vault AND all backups (asks y
 
 Put quoted text after `-c` and `-t`. Passwords are never printed.
 
-Not built yet: `show`, `<code>` (copy password), `edit`, `rm`, `passwd`, `-l` / `--login`, `--clear N`.
+Not built yet: `<code>` (copy password), `edit`, `rm`, `passwd`, `-l` / `--login`, `--clear N`.

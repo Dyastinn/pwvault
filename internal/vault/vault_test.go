@@ -119,6 +119,43 @@ func TestVaultFilterCode(t *testing.T) {
 	}
 }
 
+func TestVaultFind(t *testing.T) {
+	v := Vault{Entries: []Entry{
+		{Code: "GMAIL1"},
+		{Code: "GMAIL12"},
+		{Code: "WORK-Gmail"},
+		{Code: "FB1"},
+		{Code: "bank"},
+		{Code: "bank-old"},
+	}}
+
+	tests := []struct {
+		name  string
+		query string
+		want  []string
+	}{
+		{"exact beats partial", "GMAIL1", []string{"GMAIL1"}},
+		{"exact ignores case", "gmail1", []string{"GMAIL1"}},
+		{"exact when also a prefix", "bank", []string{"bank"}},
+		{"one partial match", "fb", []string{"FB1"}},
+		{"several partial matches", "gmail", []string{"GMAIL1", "GMAIL12", "WORK-Gmail"}},
+		{"no match", "paypal", nil},
+		{"empty query", "", nil},
+		{"spaces only", "  ", nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []string
+			for _, e := range v.Find(tt.query) {
+				got = append(got, e.Code)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Find(%q) = %v, want %v", tt.query, got, tt.want)
+			}
+		})
+	}
+}
+
 func TestVaultFilterTags(t *testing.T) {
 	v := Vault{Entries: []Entry{
 		{Code: "GMAIL1", Tags: []string{"personal", "email"}},
