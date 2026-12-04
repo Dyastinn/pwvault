@@ -132,10 +132,10 @@ order to learn them in.)
 - [x] 3.10 Link `ls -c` and `ls -t` to the filters
   - Do: `-t` uses `FilterTags`; `-c` keeps entries whose code contains the text (ignoring case), with a table-driven test. Both together must both match.
   - Check: `ls -t email` shows only the email entries, `ls -c gmail` only the GMAIL codes.
-- [ ] 3.11 The "85d ago" helper
+- [x] 3.11 The "85d ago" helper
   - Do: turn a `time.Time` into text like `85d ago`, with a table-driven test.
   - Why: the raw time in `ls` is hard to read.
-- [ ] 3.12 Link it into `ls`
+- [x] 3.12 Link it into `ls`
   - Check: `ls` shows `0d ago` for new entries.
 
 ## Step 4: Get (copy to the clipboard)

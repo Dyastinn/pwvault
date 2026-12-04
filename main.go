@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"text/tabwriter"
+	"time"
 
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
@@ -185,7 +186,7 @@ func parseLsArgs(args []string) (lsFilter, error) {
 	return lsFilter{code: strings.TrimSpace(*code), tags: parsed}, nil
 }
 
-// cmdLs prints every entry that matches the filter. It never prints passwords.
+// cmdLs prints every entry that matches the filter as a table. It never prints passwords.
 func cmdLs(args []string) error {
 	filter, err := parseLsArgs(args)
 	if err != nil {
@@ -195,24 +196,22 @@ func cmdLs(args []string) error {
 	if err != nil {
 		return err
 	}
-	return printEntries(os.Stdout, applyFilter(s.vault, filter))
+
+	tw := tabwriter.NewWriter(os.Stdout, 0, 0, 1, ' ', tabwriter.Debug) // Debug draws "|" between columns
+	fmt.Fprintln(tw, "CODE\tUSERNAME\tNOTES\tTAGS\tUPDATED")
+	now := time.Now()
+	for _, e := range applyFilter(s.vault, filter) {
+		days := max(0, int(now.Sub(e.UpdatedAt).Hours()/24)) // a future time counts as 0
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%dd ago\n",
+			e.Code, e.Username, e.Notes, strings.Join(e.Tags, ", "), days)
+	}
+	return tw.Flush()
 }
 
 // applyFilter keeps the entries that match both -c and -t. A part left empty keeps everything.
 func applyFilter(v vault.Vault, f lsFilter) []vault.Entry {
 	byCode := vault.Vault{Entries: v.FilterCode(f.code)}
 	return byCode.FilterTags(f.tags)
-}
-
-// printEntries writes entries to w as a table.
-func printEntries(w io.Writer, entries []vault.Entry) error {
-	tw := tabwriter.NewWriter(w, 0, 0, 1, ' ', tabwriter.Debug) // Debug draws "|" between columns
-	fmt.Fprintln(tw, "CODE\tUSERNAME\tNOTES\tTAGS\tUPDATED")
-	for _, e := range entries {
-		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
-			e.Code, e.Username, e.Notes, strings.Join(e.Tags, ", "), e.UpdatedAt.Format("2006-01-02"))
-	}
-	return tw.Flush()
 }
 
 // resetPhrase is what the user must type, exactly, to confirm a reset.
