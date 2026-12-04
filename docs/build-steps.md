@@ -177,7 +177,7 @@ Goal: nothing leaks from the clipboard, a wrong entry can be removed, and a bad 
   - Why: delete is the first command that destroys data, so build the safety question before the delete itself.
   - Check: `rm gmail1` asks. `n` or Enter prints `cancelled`. `y` prints `would delete GMAIL1`. The vault file is unchanged either way.
 - [ ] 5.3 `Vault.Remove` and `ErrNotFound`, with a test
-  - Do: `Remove(code)` deletes the entry whose code matches exactly, ignoring case, and returns `ErrNotFound` if there is none. Add `ErrNotFound` to `errors.go`. Table-driven test: found, found with different case, not found, and the other entries are left alone.
+  - Do: `Remove(code)` deletes the entry whose code matches exactly, ignoring case, and returns `ErrNotFound` if there is none. `ErrNotFound` already exists (added with `FindOne`). Table-driven test: found, found with different case, not found, and the other entries are left alone.
   - Why: exact match only, so a partial code can never remove the wrong entry. `rm` uses `Find` to turn a partial code into the full one first.
   - Check: the test table passes.
 - [ ] 5.4 Link `rm` to `Remove`

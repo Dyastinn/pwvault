@@ -47,23 +47,6 @@ func run(args []string) error {
 	}
 }
 
-// findOne returns the single entry that code points to. Several matches are
-// listed and treated as an error, so the user types the full code.
-func findOne(v *vault.Vault, code string) (vault.Entry, error) {
-	matches := v.Find(code)
-	if len(matches) == 0 {
-		return vault.Entry{}, fmt.Errorf("no entry matches %q", code)
-	}
-	if len(matches) > 1 {
-		fmt.Fprintf(os.Stderr, "several entries match %q:\n", code)
-		for _, e := range matches {
-			fmt.Fprintln(os.Stderr, " ", e.Code)
-		}
-		return vault.Entry{}, errors.New("type the full code")
-	}
-	return matches[0], nil
-}
-
 // cmdRm asks before deleting an entry. For now it deletes nothing.
 func cmdRm(args []string) error {
 	if len(args) != 1 {
@@ -73,7 +56,7 @@ func cmdRm(args []string) error {
 	if err != nil {
 		return err
 	}
-	e, err := findOne(&s.vault, args[0])
+	e, err := s.vault.FindOne(args[0])
 	if err != nil {
 		return err
 	}
@@ -99,7 +82,7 @@ func cmdGet(code string) error {
 	if err != nil {
 		return err
 	}
-	e, err := findOne(&s.vault, code)
+	e, err := s.vault.FindOne(code)
 	if err != nil {
 		return err
 	}

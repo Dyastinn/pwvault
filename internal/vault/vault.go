@@ -78,6 +78,23 @@ func (v *Vault) Find(query string) []Entry {
 	return v.FilterCode(query)
 }
 
+// FindOne returns the single entry that query points to, using Find's rules.
+// It returns ErrNotFound if nothing matches and an *AmbiguousError if several do.
+func (v *Vault) FindOne(query string) (Entry, error) {
+	matches := v.Find(query)
+	switch len(matches) {
+	case 0:
+		return Entry{}, fmt.Errorf("%w %q", ErrNotFound, query)
+	case 1:
+		return matches[0], nil
+	}
+	codes := make([]string, len(matches))
+	for i, e := range matches {
+		codes[i] = e.Code
+	}
+	return Entry{}, &AmbiguousError{Query: query, Codes: codes}
+}
+
 // filter returns the entries for which keep is true, or nil if there are none.
 func (v *Vault) filter(keep func(Entry) bool) []Entry {
 	var out []Entry

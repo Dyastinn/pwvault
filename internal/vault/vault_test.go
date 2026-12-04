@@ -156,6 +156,52 @@ func TestVaultFind(t *testing.T) {
 	}
 }
 
+func TestVaultFindOne(t *testing.T) {
+	v := Vault{Entries: []Entry{
+		{Code: "GMAIL1"},
+		{Code: "GMAIL2"},
+		{Code: "bank"},
+		{Code: "bank-old"},
+	}}
+
+	tests := []struct {
+		name      string
+		query     string
+		want      string
+		wantErr   error
+		wantCodes []string // set when an *AmbiguousError is expected
+	}{
+		{"exact", "gmail1", "GMAIL1", nil, nil},
+		{"exact beats partial", "bank", "bank", nil, nil},
+		{"one partial match", "old", "bank-old", nil, nil},
+		{"no match", "paypal", "", ErrNotFound, nil},
+		{"empty query", "", "", ErrNotFound, nil},
+		{"several matches", "gmail", "", nil, []string{"GMAIL1", "GMAIL2"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := v.FindOne(tt.query)
+
+			if tt.wantCodes != nil {
+				var amb *AmbiguousError
+				if !errors.As(err, &amb) {
+					t.Fatalf("FindOne(%q) error = %v, want *AmbiguousError", tt.query, err)
+				}
+				if !reflect.DeepEqual(amb.Codes, tt.wantCodes) {
+					t.Errorf("codes = %v, want %v", amb.Codes, tt.wantCodes)
+				}
+				return
+			}
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("FindOne(%q) error = %v, want %v", tt.query, err, tt.wantErr)
+			}
+			if got.Code != tt.want {
+				t.Errorf("FindOne(%q) = %q, want %q", tt.query, got.Code, tt.want)
+			}
+		})
+	}
+}
+
 func TestVaultFilterTags(t *testing.T) {
 	v := Vault{Entries: []Entry{
 		{Code: "GMAIL1", Tags: []string{"personal", "email"}},
