@@ -155,12 +155,12 @@ Goal: `pwvault gmail1` puts the password on the clipboard.
 - [x] 4.4 Several matches: list them and stop
   - Do: show every matching code, then exit with `type the full code`. No picker; the user types the code again.
   - Check: `pwvault gmail` with three matches lists them, and `pwvault gmail2` then finds one.
-- [ ] 4.5 The `Clipboard` interface, a fake for tests, and `clip.exe`
+- [x] 4.5 The `Clipboard` interface, a fake for tests, and `clip.exe`
   - Why: tests must not need Windows, so a fake records what was copied.
   - Check: a test copies through the fake and reads it back.
-- [ ] 4.6 Link: `pwvault <code>` copies the password
+- [x] 4.6 Link: `pwvault <code>` copies the password
   - Check: run it, paste into a text field.
-- [ ] 4.7 Clear the clipboard after a wait that blocks the terminal
+- [x] 4.7 Clear the clipboard after a wait that blocks the terminal
   - Why: the simplest version of auto-clear, to prove the idea.
   - Check: after the wait, the clipboard is empty.
 

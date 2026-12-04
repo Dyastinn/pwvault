@@ -42,7 +42,10 @@ func run(args []string) error {
 	}
 }
 
-// cmdGet handles "pwvault <code>". For now it only prints the matching code, never a password.
+// clearAfter is how long the password stays on the clipboard.
+const clearAfter = 30 * time.Second
+
+// cmdGet handles "pwvault <code>": it copies the password, waits, then clears the clipboard.
 func cmdGet(code string) error {
 	s, err := openVault()
 	if err != nil {
@@ -59,7 +62,20 @@ func cmdGet(code string) error {
 		}
 		return errors.New("type the full code")
 	}
-	fmt.Fprintln(os.Stderr, matches[0].Code)
+
+	e := matches[0]
+	clip, err := newClipboard()
+	if err != nil {
+		return err
+	}
+	if err := clip.Copy(e.Password); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "copied password of %s (user: %s), clearing in %s\n", e.Code, e.Username, clearAfter)
+	if err := waitAndClear(clip, clearAfter); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "clipboard cleared")
 	return nil
 }
 
