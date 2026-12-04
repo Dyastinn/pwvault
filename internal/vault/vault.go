@@ -17,7 +17,20 @@ type Vault struct {
 	Entries []Entry
 }
 
-// Add sets e's ID and times and appends it, or returns ErrDuplicateCode if its code exists (ignoring case).
+// Entry is one saved account.
+type Entry struct {
+	ID        string // uuid v7: time first, then random
+	Code      string
+	Username  string
+	Password  string
+	Notes     string
+	Tags      []string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Add sets e's ID and times and appends it.
+// It returns ErrDuplicateCode if the code exists, ignoring case.
 func (v *Vault) Add(e Entry) error {
 	for _, existing := range v.Entries {
 		if strings.EqualFold(existing.Code, e.Code) {
@@ -36,22 +49,25 @@ func (v *Vault) Add(e Entry) error {
 }
 
 // FilterTags returns the entries that have every tag in tags.
-func (v Vault) FilterTags(tags []string) []Entry {
-	var out []Entry
-	for _, e := range v.Entries {
-		if hasAll(e.Tags, tags) {
-			out = append(out, e)
-		}
-	}
-	return out
+func (v *Vault) FilterTags(tags []string) []Entry {
+	return v.filter(func(e Entry) bool {
+		return hasAll(e.Tags, tags)
+	})
 }
 
 // FilterCode returns the entries whose code contains text, ignoring case.
-func (v Vault) FilterCode(text string) []Entry {
+func (v *Vault) FilterCode(text string) []Entry {
 	text = strings.ToLower(text)
+	return v.filter(func(e Entry) bool {
+		return strings.Contains(strings.ToLower(e.Code), text)
+	})
+}
+
+// filter returns the entries for which keep is true, or nil if there are none.
+func (v *Vault) filter(keep func(Entry) bool) []Entry {
 	var out []Entry
 	for _, e := range v.Entries {
-		if strings.Contains(strings.ToLower(e.Code), text) {
+		if keep(e) {
 			out = append(out, e)
 		}
 	}
@@ -66,18 +82,6 @@ func hasAll(have, want []string) bool {
 		}
 	}
 	return true
-}
-
-// Entry is one saved account.
-type Entry struct {
-	ID        string // uuid v7: time first, then random
-	Code      string
-	Username  string
-	Password  string
-	Notes     string
-	Tags      []string
-	CreatedAt time.Time
-	UpdatedAt time.Time
 }
 
 // ParseTags splits text like "Work SAP" on spaces into lowercase tags with no

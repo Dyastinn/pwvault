@@ -46,6 +46,51 @@ func promptLine(r *bufio.Reader, prompt string) (string, error) {
 	return strings.TrimSpace(line), nil
 }
 
+// promptNewPassword asks for a new master password twice and returns it
+// when both answers match.
+func promptNewPassword() (string, error) {
+	password, err := promptPassword("New master password: ")
+	if err != nil {
+		return "", err
+	}
+	if password == "" {
+		return "", errors.New("password cannot be empty")
+	}
+	again, err := promptPassword("Repeat master password: ")
+	if err != nil {
+		return "", err
+	}
+	if password != again {
+		return "", errors.New("passwords do not match")
+	}
+	return password, nil
+}
+
+// promptEntry asks for every field of a new entry.
+func promptEntry(in *bufio.Reader) (vault.Entry, error) {
+	var e vault.Entry
+	var err error
+	if e.Code, err = promptCode(in); err != nil {
+		return e, err
+	}
+	if e.Username, err = promptLine(in, "Username: "); err != nil {
+		return e, err
+	}
+	if e.Password, err = promptPassword("Password: "); err != nil {
+		return e, err
+	}
+	if e.Password == "" {
+		return e, errors.New("password cannot be empty")
+	}
+	if e.Notes, err = promptLine(in, "Notes: "); err != nil {
+		return e, err
+	}
+	if e.Tags, err = promptTags(in); err != nil {
+		return e, err
+	}
+	return e, nil
+}
+
 // promptCode asks for a code until a non-empty one is typed.
 func promptCode(in *bufio.Reader) (string, error) {
 	for {

@@ -50,37 +50,65 @@ func vaultPath() (string, error) {
 	return filepath.Join(home, ".pwvault", "vault.age"), nil
 }
 
+// fileExists reports whether path exists. Any error other than "not found" is returned.
+func fileExists(path string) (bool, error) {
+	_, err := os.Stat(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("check %s: %w", path, err)
+	}
+	return true, nil
+}
+
+// session is an unlocked vault: what a command needs to read it and save it back.
+type session struct {
+	path   string
+	master string
+	vault  vault.Vault
+}
+
+// openVault asks for the master password and loads the vault.
+func openVault() (*session, error) {
+	path, err := vaultPath()
+	if err != nil {
+		return nil, err
+	}
+	master, err := promptPassword("Master password: ")
+	if err != nil {
+		return nil, err
+	}
+	v, err := vault.Load(path, master)
+	if err != nil {
+		return nil, err
+	}
+	return &session{path: path, master: master, vault: v}, nil
+}
+
+// save writes the vault back, encrypted with the same master password.
+func (s *session) save() error {
+	return vault.Save(s.path, s.master, s.vault)
+}
+
 // cmdInit creates a new, empty vault. It refuses if one already exists.
 func cmdInit() error {
 	path, err := vaultPath()
 	if err != nil {
 		return err
 	}
-
-	_, err = os.Stat(path)
-	if err == nil {
+	found, err := fileExists(path)
+	if err != nil {
+		return err
+	}
+	if found {
 		return fmt.Errorf("a vault already exists at %s", path)
 	}
-	// exclude file not found error.
-	if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("check vault: %w", err)
-	}
 
-	password, err := promptPassword("New master password: ")
+	password, err := promptNewPassword()
 	if err != nil {
 		return err
 	}
-	if password == "" {
-		return errors.New("password cannot be empty")
-	}
-	again, err := promptPassword("Repeat master password: ")
-	if err != nil {
-		return err
-	}
-	if password != again {
-		return errors.New("passwords do not match")
-	}
-
 	if err := vault.Save(path, password, vault.Vault{}); err != nil {
 		return err
 	}
@@ -90,46 +118,20 @@ func cmdInit() error {
 
 // cmdAdd asks for a new entry's fields and saves it to the vault.
 func cmdAdd() error {
-	path, err := vaultPath()
-	if err != nil {
-		return err
-	}
-
-	master, err := promptPassword("Master password: ")
-	if err != nil {
-		return err
-	}
-
-	v, err := vault.Load(path, master)
+	s, err := openVault()
 	if err != nil {
 		return err
 	}
 
 	in := bufio.NewReader(os.Stdin)
-	var e vault.Entry
-	if e.Code, err = promptCode(in); err != nil {
-		return err
-	}
-	if e.Username, err = promptLine(in, "Username: "); err != nil {
-		return err
-	}
-	if e.Password, err = promptPassword("Password: "); err != nil {
-		return err
-	}
-	if e.Password == "" {
-		return errors.New("password cannot be empty")
-	}
-	if e.Notes, err = promptLine(in, "Notes: "); err != nil {
-		return err
-	}
-	if e.Tags, err = promptTags(in); err != nil {
+	e, err := promptEntry(in)
+	if err != nil {
 		return err
 	}
 
-	// Add until the code is unique: a duplicate asks for the code again and
-	// keeps every other answer.
+	// A duplicate code asks for the code again and keeps every other answer.
 	for {
-		err := v.Add(e)
+		err := s.vault.Add(e)
 		if err == nil {
 			break
 		}
@@ -142,7 +144,7 @@ func cmdAdd() error {
 		}
 	}
 
-	if err := vault.Save(path, master, v); err != nil {
+	if err := s.save(); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "added %s [%s]\n", e.Code, strings.Join(e.Tags, ", "))
@@ -151,8 +153,8 @@ func cmdAdd() error {
 
 // lsFilter is what the flags after "ls" ask for.
 type lsFilter struct {
-	Code string   // -c: the code must contain this text, ignoring case
-	Tags []string // -t: the entry must have all of these tags
+	code string   // -c: the code must contain this text, ignoring case
+	tags []string // -t: the entry must have all of these tags
 }
 
 // parseLsArgs reads -c "text" and -t "tags". A flag left out asks for nothing.
@@ -172,44 +174,31 @@ func parseLsArgs(args []string) (lsFilter, error) {
 	if err != nil {
 		return lsFilter{}, err
 	}
-	return lsFilter{Code: strings.TrimSpace(*code), Tags: parsed}, nil
+	return lsFilter{code: strings.TrimSpace(*code), tags: parsed}, nil
 }
 
-// cmdLs prints every entry as a table. It never prints passwords.
+// cmdLs prints every entry that matches the filter. It never prints passwords.
 func cmdLs(args []string) error {
 	filter, err := parseLsArgs(args)
 	if err != nil {
 		return err
 	}
-
-	path, err := vaultPath()
+	s, err := openVault()
 	if err != nil {
 		return err
 	}
-
-	master, err := promptPassword("Master password: ")
-	if err != nil {
-		return err
-	}
-
-	v, err := vault.Load(path, master)
-	if err != nil {
-		return err
-	}
-
-	return printEntries(os.Stdout, applyFilter(v, filter))
+	return printEntries(os.Stdout, applyFilter(s.vault, filter))
 }
 
 // applyFilter keeps the entries that match both -c and -t. A part left empty keeps everything.
 func applyFilter(v vault.Vault, f lsFilter) []vault.Entry {
-	byCode := vault.Vault{Entries: v.FilterCode(f.Code)}
-	return byCode.FilterTags(f.Tags)
+	byCode := vault.Vault{Entries: v.FilterCode(f.code)}
+	return byCode.FilterTags(f.tags)
 }
 
-// printEntries writes entries to w as a table. Taking an io.Writer lets a test capture it.
+// printEntries writes entries to w as a table.
 func printEntries(w io.Writer, entries []vault.Entry) error {
-	// Debug draws a "|" between the columns.
-	tw := tabwriter.NewWriter(w, 0, 0, 1, ' ', tabwriter.Debug)
+	tw := tabwriter.NewWriter(w, 0, 0, 1, ' ', tabwriter.Debug) // Debug draws "|" between columns
 	fmt.Fprintln(tw, "CODE\tUSERNAME\tNOTES\tTAGS\tUPDATED")
 	for _, e := range entries {
 		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
@@ -227,14 +216,13 @@ func cmdReset() error {
 	if err != nil {
 		return err
 	}
-
-	_, err = os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) {
+	found, err := fileExists(path)
+	if err != nil {
+		return err
+	}
+	if !found {
 		fmt.Fprintln(os.Stderr, "no vault found, nothing to reset")
 		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("check vault: %w", err)
 	}
 
 	fmt.Fprintln(os.Stderr, "This permanently deletes the vault and ALL its backups:")
