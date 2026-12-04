@@ -97,7 +97,7 @@ Goal: use the vault from the command line.
 (3.1 to 3.5 were built function first. The code is done; the list shows the
 order to learn them in.)
 
-- [ ] 3.1 `pwvault add` command
+- [x] 3.1 `pwvault add` command
   - Do: ask for the master password and load the vault. Ask for each field, print the code and tags back. Save nothing yet.
   - Why: the way entries get in. Start with the prompts, before any rules.
   - Check: `pwvault add` asks every question and echoes the answers (never the password).
@@ -113,24 +113,25 @@ order to learn them in.)
   - Do: `type Vault struct { Entries []Entry }`. `Add` sets `ID`, `CreatedAt`, `UpdatedAt` and rejects a duplicate code ignoring case (`ErrDuplicateCode`). `Save` and `Load` switch to `Vault`.
   - Why: the first rule that applies to the whole list, not one entry. `Vault` is where such rules live.
   - Check: a test adds `GMAIL1` then `gmail1` and gets `ErrDuplicateCode`.
-- [ ] 3.5 Link `add` to `Vault.Add` and `Save`
+- [x] 3.5 Link `add` to `Vault.Add` and `Save`
   - Do: a duplicate code is asked again. Print `added GMAIL1 [personal, email]`.
   - Check: add one, `cat ~/.pwvault/vault.age`: still noise. Add the same code in lowercase: asked again.
 - [ ] 3.6 `pwvault ls` command
   - Do: load the vault and print each code, one per line. Never print passwords.
   - Why: see what you have stored, with the simplest output first.
   - Check: add three entries, `ls` prints three codes.
-- [ ] 3.7 `ls` as an aligned table
-  - Do: code, username, tags and updated time in columns with `text/tabwriter`.
+- [x] 3.7 `ls` as an aligned table
+  - Do: code, username, notes, tags and updated time in columns with `text/tabwriter`.
   - Check: the columns line up.
-- [ ] 3.8 `ls -t` command
-  - Do: parse `-t "..."` with `ParseTags` and print the tags it got. No filtering yet.
-  - Check: `ls -t "Personal Email"` prints `personal email`.
+- [x] 3.8 `ls -c` and `ls -t` flags
+  - Do: parse `-c "text"` (part of a code) and `-t "tags"` (with `ParseTags`) and print what it got. No filtering yet. Usernames and notes are not searched.
+  - Check: `ls -t "Personal Email"` prints `tags: personal email`, and `ls -c gmail` prints `code contains: gmail`.
 - [x] 3.9 `Vault.FilterTags` (built early)
   - Do: return entries that have all the given tags.
   - Check: a test with three entries returns the right subset.
-- [ ] 3.10 Link `ls -t` to `FilterTags`
-  - Check: `ls -t email` shows only the email entries.
+- [ ] 3.10 Link `ls -c` and `ls -t` to the filters
+  - Do: `-t` uses `FilterTags`; `-c` keeps entries whose code contains the text (ignoring case), with a table-driven test. Both together must both match.
+  - Check: `ls -t email` shows only the email entries, `ls -c gmail` only the GMAIL codes.
 - [ ] 3.11 The "85d ago" helper
   - Do: turn a `time.Time` into text like `85d ago`, with a table-driven test.
   - Why: the raw time in `ls` is hard to read.
@@ -194,7 +195,7 @@ match what you know by then.)
 - [ ] 6.7 Interactive edit with no flags
 - [ ] 6.8 `passwd` command: asks old and new password, prints `would change`
 - [ ] 6.9 Link `passwd`: save the vault with the new password
-- [ ] 6.10 The `-u` flow (username, Enter, password)
+- [ ] 6.10 The `-l` / `--login` flow (username, Enter, password)
 
 ## Step 7: Backups
 

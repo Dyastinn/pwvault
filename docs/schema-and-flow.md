@@ -48,7 +48,7 @@ Each entry has eight fields:
 
 | Field       | Filled by | Rules                                                                                   |
 | ----------- | --------- | --------------------------------------------------------------------------------------- |
-| `ID`        | pwvault   | Random unique id. Never shown, never typed.                                             |
+| `ID`        | pwvault   | Unique id (UUID v7: time, then random). Never shown, never typed.                       |
 | `Code`      | you       | Your speed-dial key, like `GMAIL1`. Required, unique, kept exactly as typed.             |
 | `Username`  | you       | Optional.                                                                               |
 | `Password`  | you       | Required. Copied to the clipboard, never printed.                                       |
@@ -192,7 +192,7 @@ Is the clipboard still your password?
 - One command: `pwvault gmail1 --clear 10`.
 - Ctrl+C after copying also clears the clipboard before exiting.
 
-### Username first: `pwvault gmail1 -u`
+### Username first: `pwvault gmail1 -l` or `--login`
 
 For login forms where you paste the username, then the password.
 
@@ -212,7 +212,7 @@ For login forms where you paste the username, then the password.
 | `pwvault init`                       | Asks for a new master password twice and creates the vault. Refuses if one exists.                  | creates it     |
 | `pwvault reset`                      | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed.   | deletes it     |
 | `pwvault add`                        | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes          |
-| `pwvault ls [-t "tags"]`             | Table of code, username, tags, last updated. Optional tag filter. Never shows passwords.            | no             |
+| `pwvault ls [-c "code"] [-t "tags"]` | Table of code, username, notes, tags, last updated. Optional tag filter. Never shows passwords.     | no             |
 | `pwvault show <code>`                | Every field except the password.                                                                    | no             |
 | `pwvault edit <code> [flags]`        | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes          |
 | `pwvault rm <code>`                  | Asks `Delete GMAIL2 (jane)? [y/N]`. Only `y` deletes.                                              | yes            |

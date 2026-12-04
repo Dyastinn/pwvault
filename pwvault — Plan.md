@@ -251,8 +251,8 @@ No match: `no entry matches "sapp"`, nothing copied.
 ```
 $ pwvault ls -t "work sap"
 Master password: ********
-CODE     USERNAME   TAGS        UPDATED
-SAP11    jgmayo     work, sap   85d ago
+CODE     USERNAME   NOTES          TAGS        UPDATED
+SAP11    jgmayo     Work SAP dev   work, sap   85d ago
 ```
 
 Passwords are never printed.

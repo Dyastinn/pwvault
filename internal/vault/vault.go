@@ -24,7 +24,11 @@ func (v *Vault) Add(e Entry) error {
 			return fmt.Errorf("add %q: %w", e.Code, ErrDuplicateCode)
 		}
 	}
-	e.ID = uuid.NewString()
+	id, err := uuid.NewV7() // time first, then random bits: sorts by creation
+	if err != nil {
+		return fmt.Errorf("add %q: new id: %w", e.Code, err)
+	}
+	e.ID = id.String()
 	e.CreatedAt = time.Now().UTC()
 	e.UpdatedAt = e.CreatedAt
 	v.Entries = append(v.Entries, e)
@@ -54,7 +58,7 @@ func hasAll(have, want []string) bool {
 
 // Entry is one saved account.
 type Entry struct {
-	ID        string // random uuid
+	ID        string // uuid v7: time first, then random
 	Code      string
 	Username  string
 	Password  string

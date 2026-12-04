@@ -3,10 +3,13 @@ package main
 import (
 	"bufio"
 	"errors"
+	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
+	"text/tabwriter"
 
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
@@ -18,11 +21,10 @@ func main() {
 	}
 }
 
-// run does the work and returns an error instead of exiting, so deferred
-// cleanup always runs. Only main decides the exit code.
+// run returns errors instead of exiting; only main picks the exit code.
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: pwvault init | add | reset")
+		return errors.New("usage: pwvault init | add | ls | reset")
 	}
 
 	switch args[0] {
@@ -30,6 +32,8 @@ func run(args []string) error {
 		return cmdInit()
 	case "add":
 		return cmdAdd()
+	case "ls":
+		return cmdLs(args[1:])
 	case "reset":
 		return cmdReset()
 	default:
@@ -90,10 +94,12 @@ func cmdAdd() error {
 	if err != nil {
 		return err
 	}
+
 	master, err := promptPassword("Master password: ")
 	if err != nil {
 		return err
 	}
+
 	v, err := vault.Load(path, master)
 	if err != nil {
 		return err
@@ -120,13 +126,97 @@ func cmdAdd() error {
 		return err
 	}
 
-	fmt.Fprintf(os.Stderr, "vault has %d entries\n", len(v.Entries))
-	fmt.Fprintln(os.Stderr, "Code:    ", e.Code)
-	fmt.Fprintln(os.Stderr, "Username:", e.Username)
-	fmt.Fprintln(os.Stderr, "Notes:   ", e.Notes)
-	fmt.Fprintf(os.Stderr, "Tags:     [%s]\n", strings.Join(e.Tags, ", "))
-	fmt.Fprintln(os.Stderr, "not saved yet")
+	// Add until the code is unique: a duplicate asks for the code again and
+	// keeps every other answer.
+	for {
+		err := v.Add(e)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, vault.ErrDuplicateCode) {
+			return err
+		}
+		fmt.Fprintf(os.Stderr, "code %s already exists, pick another\n", e.Code)
+		if e.Code, err = promptCode(in); err != nil {
+			return err
+		}
+	}
+
+	if err := vault.Save(path, master, v); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "added %s [%s]\n", e.Code, strings.Join(e.Tags, ", "))
 	return nil
+}
+
+// lsFilter is what the flags after "ls" ask for.
+type lsFilter struct {
+	Code string   // -c: the code must contain this text, ignoring case
+	Tags []string // -t: the entry must have all of these tags
+}
+
+// parseLsArgs reads -c "text" and -t "tags". A flag left out asks for nothing.
+func parseLsArgs(args []string) (lsFilter, error) {
+	fs := flag.NewFlagSet("ls", flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // main prints the error
+	code := fs.String("c", "", "part of the code to look for")
+	tags := fs.String("t", "", "tags the entry must have")
+	if err := fs.Parse(args); err != nil {
+		return lsFilter{}, err
+	}
+	if fs.NArg() > 0 {
+		return lsFilter{}, fmt.Errorf("unexpected argument %q (put the text after -c or -t in quotes)", fs.Arg(0))
+	}
+
+	parsed, err := vault.ParseTags(*tags)
+	if err != nil {
+		return lsFilter{}, err
+	}
+	return lsFilter{Code: strings.TrimSpace(*code), Tags: parsed}, nil
+}
+
+// cmdLs prints every entry as a table. It never prints passwords.
+func cmdLs(args []string) error {
+	filter, err := parseLsArgs(args)
+	if err != nil {
+		return err
+	}
+	// 3.8: only show what the flags meant. Filtering comes in 3.10.
+	if filter.Code != "" {
+		fmt.Fprintln(os.Stderr, "code contains:", filter.Code)
+	}
+	if len(filter.Tags) > 0 {
+		fmt.Fprintln(os.Stderr, "tags:", strings.Join(filter.Tags, " "))
+	}
+
+	path, err := vaultPath()
+	if err != nil {
+		return err
+	}
+
+	master, err := promptPassword("Master password: ")
+	if err != nil {
+		return err
+	}
+
+	v, err := vault.Load(path, master)
+	if err != nil {
+		return err
+	}
+
+	return printEntries(os.Stdout, v.Entries)
+}
+
+// printEntries writes entries to w as a table. Taking an io.Writer lets a test capture it.
+func printEntries(w io.Writer, entries []vault.Entry) error {
+	// Debug draws a "|" between the columns.
+	tw := tabwriter.NewWriter(w, 0, 0, 1, ' ', tabwriter.Debug)
+	fmt.Fprintln(tw, "CODE\tUSERNAME\tNOTES\tTAGS\tUPDATED")
+	for _, e := range entries {
+		fmt.Fprintf(tw, "%s\t%s\t%s\t%s\t%s\n",
+			e.Code, e.Username, e.Notes, strings.Join(e.Tags, ", "), e.UpdatedAt.Format("2006-01-02"))
+	}
+	return tw.Flush()
 }
 
 // resetPhrase is what the user must type, exactly, to confirm a reset.
