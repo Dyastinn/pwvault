@@ -354,8 +354,8 @@ Six steps, each usable on its own; start with the encrypted vault.
 - [ ] **2. Basic commands**
 - [ ] **3. Get**
 - [ ] **4. Safe to use**
-- [ ] **5. Detached clear**
-- [ ] **6. Edit flow**
+- [ ] **5. Edit flow**
+- [ ] **6. Detached clear**
 
 ### 1. Vault core
 
@@ -392,16 +392,7 @@ Six steps, each usable on its own; start with the encrypted vault.
 - **Tests:** `Remove` (found, not found); 12 saves leave 10 backups, each opens with the password used at that save.
 - **Done when:** Ctrl+C empties the clipboard, `rm` deletes an entry, and a deliberately corrupted `vault.age` can be replaced by the latest backup and opened.
 
-### 5. Detached clear
-
-- `pwvault` re-executes itself with a hidden subcommand (`pwvault __clear`) using `exec.Command(os.Args[0], ...)`, `SysProcAttr{Setsid: true}`, then exits.
-- The clearer gets the password over stdin, never as an argument, so it never shows in `ps`.
-- `Read` from the clipboard (clip tool per platform); clear only if it still matches.
-- `config.go`: load `config.json`, fall back to 30s, `--clear N` overrides.
-- **Tests:** config defaults and override; clearer logic with fake clipboard (matches: clears, changed: leaves it).
-- **Done when:** the prompt returns instantly, the clipboard empties after the timeout, and closing the terminal early still clears it.
-
-### 6. Edit flow
+### 5. Edit flow
 
 - `args.go`: separate the positional code from flags, then `flag.NewFlagSet` per command.
 - `edit` with `-p` (bool), `-n` and `-t` (strings); track which flags were set with `fs.Visit` so an empty `-t ""` clears tags but an absent `-t` does not.
@@ -410,6 +401,15 @@ Six steps, each usable on its own; start with the encrypted vault.
 - `-u` flow on get: copy username, `bufio.Reader` waits for Enter, copy password, hand off to the clearer; time out after a few minutes.
 - **Tests:** arg splitting (`edit sap11 -p -t "a b"`, flags before code); `fs.Visit` distinguishes empty from absent.
 - **Done when:** `pwvault edit sap11 -t "work sap" -p` changes only those fields and prints what changed.
+
+### 6. Detached clear
+
+- `pwvault` re-executes itself with a hidden subcommand (`pwvault __clear`) using `exec.Command(os.Args[0], ...)`, `SysProcAttr{Setsid: true}`, then exits.
+- The clearer gets the password over stdin, never as an argument, so it never shows in `ps`.
+- `Read` from the clipboard (clip tool per platform); clear only if it still matches.
+- `config.go`: load `config.json`, fall back to 30s, `--clear N` overrides.
+- **Tests:** config defaults and override; clearer logic with fake clipboard (matches: clears, changed: leaves it).
+- **Done when:** the prompt returns instantly, the clipboard empties after the timeout, and closing the terminal early still clears it.
 
 **Deferred**
 
