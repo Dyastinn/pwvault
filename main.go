@@ -28,7 +28,8 @@ func main() {
 // usage is the help text, printed to stdout so `pwvault help | less` works.
 const usage = `usage: pwvault <command>
 
-  pwvault <code>                  password will be copied to the clipboard for 30 seconds
+  pwvault <code> [-l]             password will be copied to the clipboard for 30 seconds
+                                  -l (--login): copy the username first, Enter copies the password
   pwvault init                    create a new vault
   pwvault add                     add an entry
   pwvault ls [-c text] [-t tags]  list entries  (passwords not included)
@@ -65,11 +66,7 @@ func run(args []string) error {
 	case "reset":
 		return cmdReset()
 	default:
-		// A word starting with "-" is a mistyped flag, caught before the password prompt.
-		if strings.HasPrefix(args[0], "-") {
-			return fmt.Errorf("unknown flag %s: run `pwvault help`", args[0])
-		}
-		return cmdGet(args[0])
+		return cmdGet(args)
 	}
 }
 
@@ -233,15 +230,33 @@ func changedFields(before, after vault.Entry) []string {
 // clearAfter is how long the password stays on the clipboard.
 const clearAfter = 30 * time.Second
 
-// cmdGet handles "pwvault <code>": it copies the password, waits, then clears the clipboard.
-func cmdGet(code string) error {
+// loginWait is how long `-l` waits for Enter before it clears the username.
+const loginWait = 3 * time.Minute
+
+// cmdGet handles "pwvault <code> [-l]": it copies the password, waits, then clears the clipboard.
+func cmdGet(args []string) error {
+	fs := flag.NewFlagSet("get", flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // main prints the error
+	login := fs.Bool("l", false, "copy the username first")
+	fs.BoolVar(login, "login", false, "same as -l")
+	words, err := parseInterspersed(fs, args) // fails on a bad flag before the password prompt
+	if err != nil {
+		return fmt.Errorf("%w: run `pwvault help`", err)
+	}
+	if len(words) != 1 {
+		return errors.New("usage: pwvault <code> [-l]")
+	}
+
 	s, err := openVault()
 	if err != nil {
 		return err
 	}
-	e, err := s.vault.FindOne(code)
+	e, err := s.vault.FindOne(words[0])
 	if err != nil {
 		return err
+	}
+	if *login && e.Username == "" {
+		return fmt.Errorf("%s has no username", e.Code)
 	}
 
 	clip, err := newClipboard()
@@ -253,6 +268,29 @@ func cmdGet(code string) error {
 	// Set up before Copy so there is no gap; kill -9 still cannot be caught.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
+
+	if *login {
+		if err := clip.Copy(e.Username); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "username copied, press Enter for the password")
+		waitCtx, cancel := context.WithTimeout(ctx, loginWait)
+		err := waitForEnter(waitCtx, os.Stdin)
+		cancel()
+		if err != nil {
+			if err := clip.Copy(""); err != nil {
+				return err
+			}
+			switch {
+			case ctx.Err() != nil:
+				fmt.Fprintln(os.Stderr, "interrupted, clipboard cleared")
+				return nil
+			case errors.Is(err, context.DeadlineExceeded):
+				return fmt.Errorf("no Enter within %s, clipboard cleared", loginWait)
+			}
+			return fmt.Errorf("%w, clipboard cleared", err)
+		}
+	}
 
 	if err := clip.Copy(e.Password); err != nil {
 		return err
@@ -267,6 +305,24 @@ func cmdGet(code string) error {
 	}
 	fmt.Fprintln(os.Stderr, "clipboard cleared")
 	return nil
+}
+
+// waitForEnter returns nil once r gives a line, or ctx.Err() if ctx ends first.
+func waitForEnter(ctx context.Context, r io.Reader) error {
+	done := make(chan error, 1) // room for one, so the goroutine can always finish
+	go func() {
+		_, err := bufio.NewReader(r).ReadString('\n')
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		if err != nil {
+			return fmt.Errorf("read Enter: %w", err)
+		}
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // session is an unlocked vault: what a command needs to read it and save it back.

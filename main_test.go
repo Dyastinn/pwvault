@@ -1,9 +1,14 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
 	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
@@ -28,6 +33,33 @@ func TestRunUnknownFlag(t *testing.T) {
 func TestRunNoArgs(t *testing.T) {
 	if err := run(nil); err == nil {
 		t.Error("run(nil) error = nil, want missing command error")
+	}
+}
+
+func TestRunGetArgs(t *testing.T) {
+	// Must fail before openVault, so no prompt and no vault are needed.
+	for _, args := range [][]string{{"gmail1", "-x"}, {"gmail1", "fb1"}, {"-l"}} {
+		if err := run(args); err == nil {
+			t.Errorf("run(%q) error = nil, want an error", args)
+		}
+	}
+}
+
+func TestWaitForEnter(t *testing.T) {
+	if err := waitForEnter(context.Background(), strings.NewReader("\n")); err != nil {
+		t.Errorf("Enter: error = %v, want nil", err)
+	}
+
+	r, w := io.Pipe() // nothing is ever written, like a user who never presses Enter
+	defer w.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Millisecond)
+	defer cancel()
+	if err := waitForEnter(ctx, r); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("no Enter: error = %v, want context.DeadlineExceeded", err)
+	}
+
+	if err := waitForEnter(context.Background(), strings.NewReader("")); err == nil {
+		t.Error("closed input: error = nil, want an error")
 	}
 }
 
