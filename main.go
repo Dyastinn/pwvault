@@ -28,13 +28,15 @@ func main() {
 // the program's output, so `pwvault help | less` works.
 const usage = `usage: pwvault <command>
 
-  pwvault <code>                  copy the password, clear it after 30s
+  pwvault <code>                  password will be copied to the clipboard for 30 seconds
   pwvault init                    create a new vault
   pwvault add                     add an entry
-  pwvault ls [-c text] [-t tags]  list entries (never shows passwords)
+  pwvault ls [-c text] [-t tags]  list entries  (passwords not included)
   pwvault rm <code>               delete an entry
-  pwvault reset                   delete the vault and all its backups
-  pwvault help                    show this help (also -h, --help)
+  pwvault edit <code> [-p password] [-n notes] [-t tags]
+                                  change an entry (not saved yet)
+  pwvault reset                   delete all the data including backups
+  pwvault help                    shows help (also -h, --help)
 `
 
 // run returns errors instead of exiting; only main picks the exit code.
@@ -55,6 +57,8 @@ func run(args []string) error {
 		return cmdLs(args[1:])
 	case "rm":
 		return cmdRm(args[1:])
+	case "edit":
+		return cmdEdit(args[1:])
 	case "reset":
 		return cmdReset()
 	default:
@@ -97,6 +101,77 @@ func cmdRm(args []string) error {
 	}
 	fmt.Fprintf(os.Stderr, "deleted %s\n", e.Code)
 	return nil
+}
+
+// editRequest is what `pwvault edit` was asked to change.
+// Notes and Tags are pointers so "not given" (nil) differs from "given as
+// empty" (points to ""): `-t ""` clears the tags, leaving out -t keeps them.
+type editRequest struct {
+	Code     string
+	Password bool
+	Notes    *string
+	Tags     *string
+}
+
+// parseEdit reads the code and flags of `pwvault edit`, in any order.
+func parseEdit(args []string) (editRequest, error) {
+	fs := flag.NewFlagSet("edit", flag.ContinueOnError)
+	fs.SetOutput(io.Discard) // main prints the error
+	password := fs.Bool("p", false, "ask for a new password")
+	notes := fs.String("n", "", "new notes")
+	tags := fs.String("t", "", "new tags")
+
+	words, err := parseInterspersed(fs, args)
+	if err != nil {
+		return editRequest{}, err
+	}
+	if len(words) != 1 {
+		return editRequest{}, errors.New(`usage: pwvault edit <code> [-p] [-n "notes"] [-t "tags"]`)
+	}
+
+	req := editRequest{Code: words[0], Password: *password}
+	// Visit calls the function only for flags that were given.
+	fs.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "n":
+			req.Notes = notes
+		case "t":
+			req.Tags = tags
+		}
+	})
+	return req, nil
+}
+
+// cmdEdit will change one entry. For now it only prints what it was asked to
+// change, and changes nothing.
+func cmdEdit(args []string) error {
+	req, err := parseEdit(args)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "code:", req.Code)
+	if !req.Password && req.Notes == nil && req.Tags == nil {
+		fmt.Fprintln(os.Stderr, "no flags given")
+		return nil
+	}
+	if req.Password {
+		fmt.Fprintln(os.Stderr, "password: yes")
+	}
+	if req.Notes != nil {
+		fmt.Fprintln(os.Stderr, "notes:", orCleared(*req.Notes))
+	}
+	if req.Tags != nil {
+		fmt.Fprintln(os.Stderr, "tags:", orCleared(*req.Tags))
+	}
+	return nil
+}
+
+// orCleared returns s, or "(cleared)" when s is empty.
+func orCleared(s string) string {
+	if s == "" {
+		return "(cleared)"
+	}
+	return s
 }
 
 // clearAfter is how long the password stays on the clipboard.
