@@ -28,7 +28,7 @@ Go CLI, WSL only; the vault is one `age`-encrypted JSON file, decrypted in memor
 | Runtime | WSL (Fedora), invoked as `pwvault` (Tab-completes from `pwv`) |
 | Encryption | `filippo.io/age`, passphrase mode (scrypt key derivation built in) |
 | Unlock | Master password on every call, hidden input via `golang.org/x/term` |
-| Clipboard write | `clip.exe` |
+| Clipboard write | `powershell.exe` script, marked to stay out of clipboard history and cloud sync |
 | Clipboard read | `powershell.exe Get-Clipboard` (only for the clear check) |
 | CLI parsing | Stdlib `flag`, with the code argument pulled out first so flags can come after it |
 
@@ -57,7 +57,7 @@ pwvault/
   commands.go                init, add, ls, edit, rm, passwd, get
   args.go                    pull out positional code, then flag.Parse
   prompt.go                  hidden password prompt, y/N confirm
-  clipboard.go               Clipboard interface, clip.exe, detached clearer
+  clipboard.go               Clipboard interface, clipboard programs, detached clearer
   config.go                  load config.json with defaults
   main_test.go
   internal/vault/
@@ -290,7 +290,7 @@ The password is cleared after 30s by default, by a detached background process, 
 
 **Plain get (`pwvault sap11`)**
 
-1. Copy the password with `clip.exe`.
+1. Copy the password (PowerShell on Windows/WSL).
 2. Spawn a detached clearer (`setsid` via `SysProcAttr`) so closing the terminal does not kill it.
 3. Exit; the prompt returns.
 4. The clearer sleeps for the timeout, reads the clipboard, and clears it only if it still holds the password.
@@ -329,7 +329,7 @@ Failures exit non-zero and never print or half-write secrets.
 | Wrong master password | `wrong master password`, exit 1, nothing copied |
 | No vault | `no vault found, run: pwvault init` |
 | Vault unreadable | `vault unreadable`, exit 1, file untouched |
-| `clip.exe` missing | Error; password is never printed as a fallback |
+| Clipboard program missing | Error; password is never printed as a fallback |
 | Crash during save | Write temp file, then rename; old vault survives |
 | Ctrl+C after copying | Signal handler clears the clipboard before exit |
 
@@ -398,7 +398,7 @@ Six steps, each usable on its own; start with the encrypted vault.
 - `edit` with `-p` (bool), `-n` and `-t` (strings); track which flags were set with `fs.Visit` so an empty `-t ""` clears tags but an absent `-t` does not.
 - No flags: interactive edit, Enter keeps the current value.
 - `passwd` re-encrypts with the new passphrase.
-- `-u` flow on get: copy username, `bufio.Reader` waits for Enter, copy password, hand off to the clearer; time out after a few minutes.
+- `-l` / `--login` flow on get: copy username, `bufio.Reader` waits for Enter, copy password, hand off to the clearer; time out after a few minutes.
 - **Tests:** arg splitting (`edit sap11 -p -t "a b"`, flags before code); `fs.Visit` distinguishes empty from absent.
 - **Done when:** `pwvault edit sap11 -t "work sap" -p` changes only those fields and prints what changed.
 
@@ -407,6 +407,8 @@ Six steps, each usable on its own; start with the encrypted vault.
 - `pwvault` re-executes itself with a hidden subcommand (`pwvault __clear`) using `exec.Command(os.Args[0], ...)`, `SysProcAttr{Setsid: true}`, then exits.
 - The clearer gets the password over stdin, never as an argument, so it never shows in `ps`.
 - `Read` from the clipboard (clip tool per platform); clear only if it still matches.
+- Windows/WSL: copy with a PowerShell script that marks the text as excluded from clipboard history and cloud sync; clear with `Clipboard.Clear()`.
+- Native Windows `.exe`: call `user32.dll` directly (`clipboard_windows.go`), no PowerShell; detach the clearer with `DETACHED_PROCESS` instead of `setsid`.
 - `config.go`: load `config.json`, fall back to 30s, `--clear N` overrides.
 - **Tests:** config defaults and override; clearer logic with fake clipboard (matches: clears, changed: leaves it).
 - **Done when:** the prompt returns instantly, the clipboard empties after the timeout, and closing the terminal early still clears it.

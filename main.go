@@ -296,14 +296,18 @@ func cmdGet(args []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied password of %s (user: %s), clearing in %s\n", e.Code, e.Username, clearAfter)
-	if err := waitAndClear(ctx, clip, clearAfter); err != nil {
+	still, err := waitAndClear(ctx, clip, clearAfter, e.Password)
+	if err != nil {
 		return err
 	}
 	if ctx.Err() != nil {
-		fmt.Fprintln(os.Stderr, "interrupted, clipboard cleared")
-		return nil
+		fmt.Fprint(os.Stderr, "interrupted, ")
 	}
-	fmt.Fprintln(os.Stderr, "clipboard cleared")
+	if still {
+		fmt.Fprintln(os.Stderr, "clipboard still held the password, cleared")
+	} else {
+		fmt.Fprintln(os.Stderr, "clipboard had changed, cleared anyway")
+	}
 	return nil
 }
 

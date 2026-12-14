@@ -19,7 +19,7 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 ## Environment
 
 - Runtime is WSL (Fedora), not Windows. Build and run Go there, e.g. `wsl.exe -d FedoraLinux -- <command>`.
-- Clipboard write: `clip.exe`. Clipboard read: `powershell.exe Get-Clipboard`.
+- Clipboard write: `powershell.exe` with a script that keeps the text out of Win+V history (not `clip.exe`). Clipboard read: `powershell.exe Get-Clipboard`.
 - `go test ./...` must pass without WSL-specific tools (fake clipboard, `t.TempDir()`).
 
 ## Code rules (from the plan)
@@ -37,6 +37,6 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 ## Secrets
 
 - The password is never a command-line argument, never printed, never logged.
-- No fallback that prints a password if `clip.exe` fails.
+- No fallback that prints a password if the clipboard program fails.
 - Files: vault `0600`, directory `0700`. Atomic save (temp file, then rename).
 - Never put a real password or vault file in the repo or in tests. Tests use temp dirs and fake data.

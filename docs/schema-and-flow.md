@@ -171,8 +171,8 @@ Unlock
 Find the entry (exact, then partial, then the list of matches)
   |-- no match --> "no entry matches ..."   (stop, nothing copied)
   v
-Copy the password with clip.exe
-  |-- clip.exe missing --> error            (the password is never printed instead)
+Copy the password to the clipboard
+  |-- no clipboard program --> error        (the password is never printed instead)
   v
 Show:  GMAIL1
          Username: jane

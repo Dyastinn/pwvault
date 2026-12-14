@@ -9,6 +9,7 @@ No security expert has reviewed the code for flaws, and I am the only person who
 ## Contents
 
 - [How it works](#how-it-works)
+- [Supported systems](#supported-systems)
 - [Build](#build)
 - [Getting started](#getting-started)
 - [Usage](#usage)
@@ -21,11 +22,21 @@ No security expert has reviewed the code for flaws, and I am the only person who
 - The master password is asked on every command. Nothing is kept between runs.
 - The copied password is cleared from the clipboard after 30 seconds, or right away if you press Ctrl+C.
 - Every save keeps a copy of the previous vault in `~/.pwvault/backups/`, up to the last 10.
-- The clipboard program is picked for your machine: `clip.exe` (WSL), `wl-copy` (Wayland), or `xclip` / `xsel` (X11). It has only been tested on Fedora with Wayland.
+- On Windows, copied passwords are kept out of Win+V clipboard history and cloud sync.
+
+## Supported systems
+
+| System | Status |
+| --- | --- |
+| Linux | Supported. Needs `wl-copy` (Wayland), or `xclip` or `xsel` (X11). Tested on Fedora with Wayland. |
+| Windows | Supported, as the Windows `.exe` or inside WSL. Copies through PowerShell. |
+| macOS | Not supported. There is no macOS build, and the clipboard code does not use `pbcopy`. |
+
+On Windows the vault is `%USERPROFILE%\.pwvault\vault.age`. Inside WSL it is the Linux one, `~/.pwvault/vault.age`. They are separate files.
 
 ## Build
 
-You need Go and one of the clipboard programs above.
+You need Go, and on Linux one of the clipboard programs above.
 
 ```
 make build        # format, vet, and compile to bin/pwvault
@@ -59,7 +70,11 @@ Every command asks for the master password in the terminal. Passwords are never 
 | `pwvault ls -c gmail` | Only entries whose code contains `gmail`, ignoring case. |
 | `pwvault ls -t "personal email"` | Only entries that have all of those tags. |
 | `pwvault gmail1` | Copy the password of `GMAIL1`, then clear the clipboard after 30 seconds. |
+| `pwvault gmail1 -l` | Copy the username first. Press Enter to copy the password. |
+| `pwvault edit gmail1 -n "home pc"` | Change the notes. `-t` changes the tags, `-p` asks for a new password. |
+| `pwvault edit gmail1` | Ask for each field. Enter keeps the current value. |
 | `pwvault rm gmail1` | Delete an entry after a `[y/N]` question. |
+| `pwvault passwd` | Change the master password. Older backups keep the old one. |
 | `pwvault reset` | Delete the vault and all backups. You must type a confirmation phrase. |
 
 About the code you type:
@@ -81,12 +96,11 @@ More examples are in [docs/commands.md](docs/commands.md).
 
 ## Status
 
-Usable for the basics: `init`, `add`, `ls`, copying a password, `rm`, and backups all work.
+Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, and backups all work.
 
 Not built yet:
 
-- `edit` and `passwd` (change an entry or the master password)
-- the username-then-password login flow
+- copying on Windows without PowerShell, which is faster
 - a config file and `--clear N` to change the 30 seconds
 - clearing in the background, so the terminal is not blocked while it waits
 
