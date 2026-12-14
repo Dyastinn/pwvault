@@ -24,13 +24,29 @@ func main() {
 	}
 }
 
+// usage is the help text. It goes to stdout when asked for, since then it is
+// the program's output, so `pwvault help | less` works.
+const usage = `usage: pwvault <command>
+
+  pwvault <code>                  copy the password, clear it after 30s
+  pwvault init                    create a new vault
+  pwvault add                     add an entry
+  pwvault ls [-c text] [-t tags]  list entries (never shows passwords)
+  pwvault rm <code>               delete an entry
+  pwvault reset                   delete the vault and all its backups
+  pwvault help                    show this help (also -h, --help)
+`
+
 // run returns errors instead of exiting; only main picks the exit code.
 func run(args []string) error {
 	if len(args) == 0 {
-		return errors.New("usage: pwvault init | add | ls | rm <code> | reset | <code>")
+		return errors.New("missing command: run `pwvault help`")
 	}
 
 	switch args[0] {
+	case "help", "-h", "--help":
+		fmt.Print(usage)
+		return nil
 	case "init":
 		return cmdInit()
 	case "add":
@@ -42,6 +58,11 @@ func run(args []string) error {
 	case "reset":
 		return cmdReset()
 	default:
+		// A word starting with "-" is a mistyped flag, not a code. Catch it
+		// here, before the master password prompt.
+		if strings.HasPrefix(args[0], "-") {
+			return fmt.Errorf("unknown flag %s: run `pwvault help`", args[0])
+		}
 		return cmdGet(args[0])
 	}
 }
