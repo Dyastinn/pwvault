@@ -5,24 +5,26 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 ## Read these first
 
 - `pwvault — Plan.md`: the full plan and decisions. Source of truth.
-- `docs/schema-and-flow.md`: data schema and user flow in plain language.
 - `docs/build-steps.md`: baby-step checklist. Tick a box when a step is done and checked.
+- `docs/schema-and-flow.md`: data schema and user flow in plain language.
+- `docs/release.md`: how releases are built (GoReleaser on a `v*` tag).
 
 ## How to work
 
 - Do one baby step at a time, show the result, wait for the user's "next".
 - Explain each new Go idea in a sentence or two (learning project).
 - Do not commit. The user commits.
-- Do not create artifacts or pages. Documentation goes in markdown files in the repo.
+- Documentation goes in markdown files in the repo, never artifacts or pages.
 - Keep docs readable as plain text: no Mermaid, short tables, plain English.
 
-## Environment
+## Platforms
 
-- Runtime is WSL (Fedora), not Windows. Build and run Go there, e.g. `wsl.exe -d FedoraLinux -- <command>`.
-- Clipboard write: `powershell.exe` with a script that keeps the text out of Win+V history (not `clip.exe`). Clipboard read: `powershell.exe Get-Clipboard`.
-- `go test ./...` must pass without WSL-specific tools (fake clipboard, `t.TempDir()`).
+- Linux (including WSL) and Windows are supported; macOS is not.
+- Clipboard code is in `clipboard.go`, one function per system, chosen by `runtime.GOOS`.
+- Windows copies go through PowerShell and are kept out of Win+V history; never use `clip.exe`.
+- `go test ./...` must pass on Linux and Windows without a real clipboard (fake clipboard, `t.TempDir()`).
 
-## Code rules (from the plan)
+## Code rules
 
 - Two packages: `main` (CLI) and `internal/vault` (core). No `utils` or `common` package.
 - `vault` never prints, prompts or exits. Only `main` prints to stderr and picks exit codes.
@@ -36,7 +38,6 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 
 ## Secrets
 
-- The password is never a command-line argument, never printed, never logged.
-- No fallback that prints a password if the clipboard program fails.
+- The password is never a command-line argument, never printed (not even if the clipboard fails), never logged.
 - Files: vault `0600`, directory `0700`. Atomic save (temp file, then rename).
 - Never put a real password or vault file in the repo or in tests. Tests use temp dirs and fake data.
