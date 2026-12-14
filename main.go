@@ -35,6 +35,7 @@ const usage = `usage: pwvault <command>
   pwvault rm <code>               delete an entry
   pwvault edit <code> [-p password] [-n notes] [-t tags]
                                   change the password, notes or tags
+  pwvault passwd                  change the master password
   pwvault reset                   delete all the data including backups
   pwvault help                    shows help (also -h, --help)
 `
@@ -59,6 +60,8 @@ func run(args []string) error {
 		return cmdRm(args[1:])
 	case "edit":
 		return cmdEdit(args[1:])
+	case "passwd":
+		return cmdPasswd(args[1:])
 	case "reset":
 		return cmdReset()
 	default:
@@ -389,6 +392,30 @@ func cmdLs(args []string) error {
 			e.Code, e.Username, e.Notes, strings.Join(e.Tags, ", "), days)
 	}
 	return tw.Flush()
+}
+
+// cmdPasswd saves the vault encrypted with a new master password.
+func cmdPasswd(args []string) error {
+	if len(args) != 0 {
+		return errors.New("usage: pwvault passwd")
+	}
+	s, err := openVault()
+	if err != nil {
+		return err
+	}
+	password, err := promptNewPassword()
+	if err != nil {
+		return err
+	}
+	if password == s.master {
+		return errors.New("new password is the same as the current one")
+	}
+	if err := vault.Save(s.path, password, s.vault); err != nil {
+		return err
+	}
+	fmt.Fprintln(os.Stderr, "master password changed")
+	fmt.Fprintln(os.Stderr, "backups made before now still open with the old password:", vault.BackupDir(s.path))
+	return nil
 }
 
 // resetPhrase is what the user must type, exactly, to confirm a reset.

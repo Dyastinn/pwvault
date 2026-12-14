@@ -31,6 +31,13 @@ func TestRunNoArgs(t *testing.T) {
 	}
 }
 
+func TestRunPasswdArgs(t *testing.T) {
+	// Must fail before openVault, so no prompt and no vault are needed.
+	if err := run([]string{"passwd", "extra"}); err == nil {
+		t.Error("run(passwd extra) error = nil, want usage error")
+	}
+}
+
 func TestParseEdit(t *testing.T) {
 	tests := []struct {
 		name      string
