@@ -29,8 +29,7 @@ type Entry struct {
 	UpdatedAt time.Time
 }
 
-// Add sets e's ID and times and appends it.
-// It returns ErrDuplicateCode if the code exists, ignoring case.
+// Add sets e's ID and times and appends it, or returns ErrDuplicateCode if the code exists in any case.
 func (v *Vault) Add(e Entry) error {
 	for _, existing := range v.Entries {
 		if strings.EqualFold(existing.Code, e.Code) {
@@ -63,8 +62,7 @@ func (v *Vault) FilterCode(text string) []Entry {
 	})
 }
 
-// Find looks up a code. An exact match (ignoring case) is returned alone.
-// Otherwise it returns every entry whose code contains query, or nil if none do.
+// Find returns an exact match (any case) alone, else every entry whose code contains query.
 func (v *Vault) Find(query string) []Entry {
 	query = strings.TrimSpace(query)
 	if query == "" {
@@ -78,8 +76,7 @@ func (v *Vault) Find(query string) []Entry {
 	return v.FilterCode(query)
 }
 
-// Remove deletes the entry whose code matches exactly, ignoring case.
-// It returns ErrNotFound if there is no such entry.
+// Remove deletes the entry with this exact code (any case), or returns ErrNotFound.
 func (v *Vault) Remove(code string) error {
 	i := slices.IndexFunc(v.Entries, func(e Entry) bool {
 		return strings.EqualFold(e.Code, code)
@@ -91,8 +88,29 @@ func (v *Vault) Remove(code string) error {
 	return nil
 }
 
-// FindOne returns the single entry that query points to, using Find's rules.
-// It returns ErrNotFound if nothing matches and an *AmbiguousError if several do.
+// Update runs fn on a copy of the entry with this exact code (any case) and stores it with a new UpdatedAt.
+// It returns ErrNotFound or ErrDuplicateCode, leaving the vault unchanged.
+func (v *Vault) Update(code string, fn func(*Entry)) error {
+	i := slices.IndexFunc(v.Entries, func(e Entry) bool {
+		return strings.EqualFold(e.Code, code)
+	})
+	if i < 0 {
+		return fmt.Errorf("%w %q", ErrNotFound, code)
+	}
+
+	e := v.Entries[i] // a copy, stored only if all checks pass
+	fn(&e)
+	for j, other := range v.Entries {
+		if j != i && strings.EqualFold(other.Code, e.Code) {
+			return fmt.Errorf("update %q: %w", e.Code, ErrDuplicateCode)
+		}
+	}
+	e.UpdatedAt = time.Now().UTC()
+	v.Entries[i] = e
+	return nil
+}
+
+// FindOne returns the one entry Find gives for query, or ErrNotFound or an *AmbiguousError.
 func (v *Vault) FindOne(query string) (Entry, error) {
 	matches := v.Find(query)
 	switch len(matches) {
@@ -129,9 +147,7 @@ func hasAll(have, want []string) bool {
 	return true
 }
 
-// ParseTags splits text like "Work SAP" on spaces into lowercase tags with no
-// duplicates. A tag may hold only letters, digits, - and _; any other
-// character is an error that names the tag.
+// ParseTags splits text into unique lowercase tags of letters, digits, - and _, or returns an error naming a bad tag.
 func ParseTags(text string) ([]string, error) {
 	tags := []string{} // not nil, so it is stored as [] and not null
 	seen := make(map[string]bool)

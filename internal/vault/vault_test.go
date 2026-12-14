@@ -5,10 +5,10 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
-// TestParseTags is a table-driven test: one list of cases, one loop that runs
-// them all. To test a new input, add a row instead of writing a new test.
+// TestParseTags is table-driven: to test a new input, add a row.
 func TestParseTags(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -32,8 +32,7 @@ func TestParseTags(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		// t.Run gives each row its own name in the output, so a failure says
-		// exactly which row broke.
+		// t.Run names each row, so a failure says which one broke.
 		t.Run(tt.name, func(t *testing.T) {
 			got, err := ParseTags(tt.in)
 
@@ -257,5 +256,58 @@ func TestVaultFilterTags(t *testing.T) {
 		if !reflect.DeepEqual(got, tt.want) {
 			t.Errorf("FilterTags(%v) = %v, want %v", tt.tags, got, tt.want)
 		}
+	}
+}
+
+func TestVaultUpdate(t *testing.T) {
+	old := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	tests := []struct {
+		name      string
+		code      string
+		fn        func(*Entry)
+		wantErr   error
+		wantCodes []string // codes afterwards
+		wantNotes string   // notes of the first entry afterwards
+	}{
+		{"change notes", "GMAIL1", func(e *Entry) { e.Notes = "home" }, nil, []string{"GMAIL1", "FB1"}, "home"},
+		{"code in different case", "gmail1", func(e *Entry) { e.Notes = "home" }, nil, []string{"GMAIL1", "FB1"}, "home"},
+		{"rename the code", "GMAIL1", func(e *Entry) { e.Code = "GMAIL9" }, nil, []string{"GMAIL9", "FB1"}, "old"},
+		{"same code, new case", "GMAIL1", func(e *Entry) { e.Code = "Gmail1" }, nil, []string{"Gmail1", "FB1"}, "old"},
+		{"not found", "paypal", func(e *Entry) { e.Notes = "home" }, ErrNotFound, []string{"GMAIL1", "FB1"}, "old"},
+		{"partial code is not enough", "gmail", func(e *Entry) { e.Notes = "home" }, ErrNotFound, []string{"GMAIL1", "FB1"}, "old"},
+		{"rename to an existing code", "GMAIL1", func(e *Entry) { e.Code = "fb1"; e.Notes = "home" }, ErrDuplicateCode, []string{"GMAIL1", "FB1"}, "old"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := Vault{Entries: []Entry{
+				{Code: "GMAIL1", Notes: "old", UpdatedAt: old},
+				{Code: "FB1", Notes: "other", UpdatedAt: old},
+			}}
+
+			err := v.Update(tt.code, tt.fn)
+			if !errors.Is(err, tt.wantErr) {
+				t.Fatalf("Update(%q) error = %v, want %v", tt.code, err, tt.wantErr)
+			}
+
+			var codes []string
+			for _, e := range v.Entries {
+				codes = append(codes, e.Code)
+			}
+			if !reflect.DeepEqual(codes, tt.wantCodes) {
+				t.Errorf("codes = %v, want %v", codes, tt.wantCodes)
+			}
+			if got := v.Entries[0].Notes; got != tt.wantNotes {
+				t.Errorf("notes = %q, want %q", got, tt.wantNotes)
+			}
+
+			// Only a successful update moves UpdatedAt.
+			moved := v.Entries[0].UpdatedAt.After(old)
+			if moved != (tt.wantErr == nil) {
+				t.Errorf("UpdatedAt moved = %v, want %v", moved, tt.wantErr == nil)
+			}
+			if other := v.Entries[1]; other.Notes != "other" || !other.UpdatedAt.Equal(old) {
+				t.Errorf("other entry changed: %+v", other)
+			}
+		})
 	}
 }

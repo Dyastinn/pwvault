@@ -11,9 +11,7 @@ import (
 	"golang.org/x/term"
 )
 
-// promptPassword shows prompt on stderr and reads one line from the keyboard
-// without echoing it. It refuses to run if stdin is not a terminal, so a
-// password can never be piped in or end up in a script.
+// promptPassword reads one hidden line, and refuses if stdin is not a terminal so a password cannot be piped in.
 func promptPassword(prompt string) (string, error) {
 	fd := int(os.Stdin.Fd()) // a file descriptor: the number the OS gives an open file
 	if !term.IsTerminal(fd) {
@@ -29,10 +27,8 @@ func promptPassword(prompt string) (string, error) {
 	return string(pw), nil
 }
 
-// promptLine shows prompt on stderr and reads one visible line from r,
-// without the trailing newline or surrounding spaces. Pass the same r to every
-// prompt in one command: a bufio.Reader reads ahead, so a new one per prompt
-// could swallow the next answer.
+// promptLine reads one visible, trimmed line from r.
+// Use one r per command: a bufio.Reader reads ahead, so a new one could swallow the next answer.
 func promptLine(r *bufio.Reader, prompt string) (string, error) {
 	if !term.IsTerminal(int(os.Stdin.Fd())) {
 		return "", errors.New("prompt needs a terminal")
@@ -46,8 +42,7 @@ func promptLine(r *bufio.Reader, prompt string) (string, error) {
 	return strings.TrimSpace(line), nil
 }
 
-// promptYesNo asks a question and returns true only for "y" or "yes" (any case).
-// Anything else, including just Enter, means no.
+// promptYesNo returns true only for "y" or "yes" in any case.
 func promptYesNo(r *bufio.Reader, prompt string) (bool, error) {
 	answer, err := promptLine(r, prompt)
 	if err != nil {
@@ -57,8 +52,7 @@ func promptYesNo(r *bufio.Reader, prompt string) (bool, error) {
 	return answer == "y" || answer == "yes", nil
 }
 
-// promptNewPassword asks for a new master password twice and returns it
-// when both answers match.
+// promptNewPassword asks twice for a new master password and returns it if both match.
 func promptNewPassword() (string, error) {
 	password, err := promptPassword("New master password: ")
 	if err != nil {
@@ -68,6 +62,25 @@ func promptNewPassword() (string, error) {
 		return "", errors.New("password cannot be empty")
 	}
 	again, err := promptPassword("Repeat master password: ")
+	if err != nil {
+		return "", err
+	}
+	if password != again {
+		return "", errors.New("passwords do not match")
+	}
+	return password, nil
+}
+
+// promptEntryPassword asks twice for an entry's new password, so a typo cannot replace a working one.
+func promptEntryPassword(code string) (string, error) {
+	password, err := promptPassword(fmt.Sprintf("New password for %s: ", code))
+	if err != nil {
+		return "", err
+	}
+	if password == "" {
+		return "", errors.New("password cannot be empty")
+	}
+	again, err := promptPassword("Repeat password: ")
 	if err != nil {
 		return "", err
 	}

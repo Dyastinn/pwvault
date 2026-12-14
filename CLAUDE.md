@@ -31,6 +31,7 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 - Dependencies: `filippo.io/age`, `golang.org/x/term`, `github.com/google/uuid`. Everything else stdlib.
 - `gofmt` always. `go vet ./...` clean.
 - Every exported identifier has a doc comment starting with its name.
+- Keep comments short: one sentence, two only if really needed.
 - No `json` tags on `Entry` or `Vault`: stored keys match field names.
 
 ## Secrets

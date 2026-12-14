@@ -15,15 +15,12 @@ import (
 // testPassword is a fake password used only by tests.
 const testPassword = "fake-test-password"
 
-// TestSaveLoadRoundTrip saves entries, loads them back, and checks that
-// what came out is exactly what went in.
+// TestSaveLoadRoundTrip checks that loading returns exactly what was saved.
 func TestSaveLoadRoundTrip(t *testing.T) {
-	// t.TempDir() makes a fresh folder for this test and deletes it afterwards,
-	// so the test never touches a real vault or leaves files behind.
+	// t.TempDir makes a folder that is deleted after the test.
 	path := filepath.Join(t.TempDir(), "vault-test.json")
 
-	// A fixed time, not time.Now(). Now() carries an extra "monotonic clock"
-	// reading that JSON does not save, so the loaded value would differ.
+	// A fixed time, since time.Now() carries a monotonic clock reading that JSON drops.
 	when := time.Date(2026, 12, 1, 10, 12, 0, 0, time.UTC)
 
 	want := Vault{Entries: []Entry{
@@ -48,8 +45,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		t.Fatalf("Load: %v", err)
 	}
 
-	// Entry holds a slice (Tags), so == does not work on it.
-	// reflect.DeepEqual compares everything inside, including slices.
+	// reflect.DeepEqual compares slices too, which == cannot.
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("round trip changed the entries\n got: %+v\nwant: %+v", got, want)
 	}
@@ -67,8 +63,7 @@ func TestLoadMissingFile(t *testing.T) {
 	}
 }
 
-// TestLoadBrokenFile checks that a file that exists but is not valid gives an
-// error that is NOT ErrNoVault. "Missing" and "broken" must stay different.
+// TestLoadBrokenFile checks that a broken file gives an error other than ErrNoVault.
 func TestLoadBrokenFile(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "broken.json")
 	if err := os.WriteFile(path, []byte("this is not json"), 0o600); err != nil {
@@ -85,8 +80,7 @@ func TestLoadBrokenFile(t *testing.T) {
 	}
 }
 
-// TestSaveIsEncrypted checks that the file on disk does not contain the
-// readable entry data.
+// TestSaveIsEncrypted checks that the file on disk does not contain readable entry data.
 func TestSaveIsEncrypted(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault-test.age")
 	entries := Vault{Entries: []Entry{{Code: "GMAIL1", Password: "not-a-real-password"}}}
@@ -107,8 +101,7 @@ func TestSaveIsEncrypted(t *testing.T) {
 	}
 }
 
-// TestLoadWrongPassword checks that a good file opened with the wrong password
-// gives ErrWrongPassword, not a generic error.
+// TestLoadWrongPassword checks that the wrong password gives ErrWrongPassword.
 func TestLoadWrongPassword(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault-test.age")
 	if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: "GMAIL1"}}}); err != nil {
@@ -122,8 +115,7 @@ func TestLoadWrongPassword(t *testing.T) {
 	}
 }
 
-// TestSaveLeavesNoTempFile checks that after a save the folder holds only the
-// vault itself, and that a second save replaces the first.
+// TestSaveLeavesNoTempFile checks that a save leaves only the vault, and a second save replaces the first.
 func TestSaveLeavesNoTempFile(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "vault.age")
@@ -294,8 +286,7 @@ func TestBackupsKeepOnlyTheNewest(t *testing.T) {
 		}
 	}
 
-	// Saves 2 to 12 each backed up the save before, 11 backups. The oldest is
-	// pruned, so what is left is the vault as saved by saves 2 to 11.
+	// Saves 2 to 12 made 11 backups; pruning the oldest leaves the vaults from saves 2 to 11.
 	files, err := os.ReadDir(BackupDir(path))
 	if err != nil {
 		t.Fatalf("read backups: %v", err)

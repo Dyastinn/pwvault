@@ -24,8 +24,7 @@ func main() {
 	}
 }
 
-// usage is the help text. It goes to stdout when asked for, since then it is
-// the program's output, so `pwvault help | less` works.
+// usage is the help text, printed to stdout so `pwvault help | less` works.
 const usage = `usage: pwvault <command>
 
   pwvault <code>                  password will be copied to the clipboard for 30 seconds
@@ -34,7 +33,7 @@ const usage = `usage: pwvault <command>
   pwvault ls [-c text] [-t tags]  list entries  (passwords not included)
   pwvault rm <code>               delete an entry
   pwvault edit <code> [-p password] [-n notes] [-t tags]
-                                  change an entry (not saved yet)
+                                  change the password, notes or tags
   pwvault reset                   delete all the data including backups
   pwvault help                    shows help (also -h, --help)
 `
@@ -62,8 +61,7 @@ func run(args []string) error {
 	case "reset":
 		return cmdReset()
 	default:
-		// A word starting with "-" is a mistyped flag, not a code. Catch it
-		// here, before the master password prompt.
+		// A word starting with "-" is a mistyped flag, caught before the password prompt.
 		if strings.HasPrefix(args[0], "-") {
 			return fmt.Errorf("unknown flag %s: run `pwvault help`", args[0])
 		}
@@ -103,9 +101,7 @@ func cmdRm(args []string) error {
 	return nil
 }
 
-// editRequest is what `pwvault edit` was asked to change.
-// Notes and Tags are pointers so "not given" (nil) differs from "given as
-// empty" (points to ""): `-t ""` clears the tags, leaving out -t keeps them.
+// editRequest is what `pwvault edit` was asked to change; a nil Notes or Tags means the flag was not given.
 type editRequest struct {
 	Code     string
 	Password bool
@@ -142,36 +138,68 @@ func parseEdit(args []string) (editRequest, error) {
 	return req, nil
 }
 
-// cmdEdit will change one entry. For now it only prints what it was asked to
-// change, and changes nothing.
+// cmdEdit changes the flagged fields of one entry, saves, and prints what changed.
 func cmdEdit(args []string) error {
 	req, err := parseEdit(args)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stderr, "code:", req.Code)
 	if !req.Password && req.Notes == nil && req.Tags == nil {
-		fmt.Fprintln(os.Stderr, "no flags given")
-		return nil
+		return errors.New(`nothing to change: give -p, -n "notes" or -t "tags"`)
 	}
-	if req.Password {
-		fmt.Fprintln(os.Stderr, "password: yes")
-	}
-	if req.Notes != nil {
-		fmt.Fprintln(os.Stderr, "notes:", orCleared(*req.Notes))
-	}
+	// Check tags before the master password prompt.
+	var tags []string
 	if req.Tags != nil {
-		fmt.Fprintln(os.Stderr, "tags:", orCleared(*req.Tags))
+		if tags, err = vault.ParseTags(*req.Tags); err != nil {
+			return err
+		}
 	}
+
+	s, err := openVault()
+	if err != nil {
+		return err
+	}
+	e, err := s.vault.FindOne(req.Code) // partial codes work, as in get and rm
+	if err != nil {
+		return err
+	}
+	var password string
+	if req.Password {
+		if password, err = promptEntryPassword(e.Code); err != nil {
+			return err
+		}
+	}
+
+	var changed []string
+	err = s.vault.Update(e.Code, func(e *vault.Entry) {
+		changed = req.apply(e, tags, password)
+	})
+	if err != nil {
+		return err
+	}
+	if err := vault.Save(s.path, s.master, s.vault); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "updated %s: %s\n", e.Code, strings.Join(changed, ", "))
 	return nil
 }
 
-// orCleared returns s, or "(cleared)" when s is empty.
-func orCleared(s string) string {
-	if s == "" {
-		return "(cleared)"
+// apply sets the requested fields on e and returns their names.
+func (r editRequest) apply(e *vault.Entry, tags []string, password string) []string {
+	var changed []string
+	if r.Notes != nil {
+		e.Notes = *r.Notes
+		changed = append(changed, "notes")
 	}
-	return s
+	if r.Tags != nil {
+		e.Tags = tags
+		changed = append(changed, "tags")
+	}
+	if r.Password {
+		e.Password = password
+		changed = append(changed, "password")
+	}
+	return changed
 }
 
 // clearAfter is how long the password stays on the clipboard.
@@ -193,10 +221,8 @@ func cmdGet(code string) error {
 		return err
 	}
 
-	// Without this, Ctrl+C or a closed terminal kills the program during the wait
-	// and the password stays on the clipboard. With it, those signals cancel ctx
-	// instead, so the wait ends early and the clipboard is still cleared.
-	// It is set up before Copy so there is no gap. kill -9 still cannot be caught.
+	// Ctrl+C or a closed terminal cancels ctx, so the wait ends early and the clipboard is still cleared.
+	// Set up before Copy so there is no gap; kill -9 still cannot be caught.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
@@ -222,8 +248,7 @@ type session struct {
 	vault  vault.Vault
 }
 
-// openVault asks for the master password and loads the vault.
-// It checks the file exists first, so a missing vault fails before any prompt.
+// openVault checks the vault exists, then asks for the master password and loads it.
 func openVault() (*session, error) {
 	path, err := vault.DefaultPath()
 	if err != nil {
@@ -247,7 +272,7 @@ func openVault() (*session, error) {
 	return &session{path: path, master: master, vault: v}, nil
 }
 
-// cmdInit creates a new, empty vault. It refuses if one already exists.
+// cmdInit creates a new, empty vault unless one already exists.
 func cmdInit() error {
 	path, err := vault.DefaultPath()
 	if err != nil {
@@ -307,8 +332,7 @@ func cmdAdd() error {
 	return nil
 }
 
-// cmdLs prints every entry that matches -c and -t as a table. A flag left out
-// asks for nothing. It never prints passwords.
+// cmdLs prints the entries matching -c and -t as a table, never with passwords.
 func cmdLs(args []string) error {
 	fs := flag.NewFlagSet("ls", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // main prints the error

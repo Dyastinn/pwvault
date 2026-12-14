@@ -2,7 +2,10 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"testing"
+
+	"github.com/Dyastinn/pwvault/internal/vault"
 )
 
 func TestRunHelp(t *testing.T) {
@@ -72,7 +75,7 @@ func TestParseEditErrors(t *testing.T) {
 
 func ptr(s string) *string { return &s }
 
-// samePtr reports whether both are nil, or both point to equal strings.
+// samePtr reports whether a and b are both nil or point to equal strings.
 func samePtr(a, b *string) bool {
 	if a == nil || b == nil {
 		return a == b
@@ -86,4 +89,37 @@ func show(p *string) string {
 		return "not given"
 	}
 	return fmt.Sprintf("%q", *p)
+}
+
+func TestEditApply(t *testing.T) {
+	tests := []struct {
+		name        string
+		req         editRequest
+		wantChanged []string
+		wantNotes   string
+		wantTags    []string
+		wantPass    string
+	}{
+		{"notes only", editRequest{Notes: ptr("home")}, []string{"notes"}, "home", []string{"old"}, "old-pw"},
+		{"clear notes", editRequest{Notes: ptr("")}, []string{"notes"}, "", []string{"old"}, "old-pw"},
+		{"tags only", editRequest{Tags: ptr("a b")}, []string{"tags"}, "old notes", []string{"a", "b"}, "old-pw"},
+		{"password only", editRequest{Password: true}, []string{"password"}, "old notes", []string{"old"}, "new-pw"},
+		{"all three", editRequest{Notes: ptr("home"), Tags: ptr("a b"), Password: true},
+			[]string{"notes", "tags", "password"}, "home", []string{"a", "b"}, "new-pw"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := vault.Entry{Notes: "old notes", Tags: []string{"old"}, Password: "old-pw"}
+
+			changed := tt.req.apply(&e, []string{"a", "b"}, "new-pw")
+
+			if !slices.Equal(changed, tt.wantChanged) {
+				t.Errorf("changed = %v, want %v", changed, tt.wantChanged)
+			}
+			if e.Notes != tt.wantNotes || !slices.Equal(e.Tags, tt.wantTags) || e.Password != tt.wantPass {
+				t.Errorf("entry = notes %q, tags %v, password %q; want %q, %v, %q",
+					e.Notes, e.Tags, e.Password, tt.wantNotes, tt.wantTags, tt.wantPass)
+			}
+		})
+	}
 }

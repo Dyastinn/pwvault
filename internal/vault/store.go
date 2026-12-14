@@ -14,8 +14,7 @@ import (
 	"filippo.io/age"
 )
 
-// Save encodes v as JSON, encrypts it with password, and writes the
-// result to path.
+// Save encodes v as JSON, encrypts it with password, and writes it to path.
 func Save(path, password string, v Vault) error {
 	data, err := json.Marshal(v)
 	if err != nil {
@@ -36,8 +35,7 @@ func Save(path, password string, v Vault) error {
 	return nil
 }
 
-// backup copies the vault file at path into the backups folder, before Save
-// replaces it. On the first save there is no file yet, so there is nothing to copy.
+// backup copies the vault at path, if there is one, into the backups folder.
 func backup(path string) error {
 	old, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -58,8 +56,7 @@ func backup(path string) error {
 // maxBackups is how many backups are kept; older ones are deleted.
 const maxBackups = 10
 
-// pruneBackups deletes the oldest backups in dir until maxBackups are left.
-// Files that are not vault-*.age backups are left alone.
+// pruneBackups deletes the oldest vault-*.age files in dir until maxBackups are left.
 func pruneBackups(dir string) error {
 	files, err := os.ReadDir(dir) // sorted by name, so oldest first
 	if err != nil {
@@ -79,8 +76,7 @@ func pruneBackups(dir string) error {
 	return nil
 }
 
-// Load reads the file at path, decrypts it with password, and decodes the
-// vault.
+// Load reads the file at path, decrypts it with password, and decodes the vault.
 func Load(path, password string) (Vault, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
@@ -112,8 +108,7 @@ func DefaultPath() (string, error) {
 	return filepath.Join(home, ".pwvault", "vault.age"), nil
 }
 
-// Exists reports whether a vault file is at path. Any error other than
-// "not found" is returned.
+// Exists reports whether a vault file is at path; errors other than "not found" are returned.
 func Exists(path string) (bool, error) {
 	_, err := os.Stat(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -179,33 +174,8 @@ func decrypt(password string, data []byte) ([]byte, error) {
 	return io.ReadAll(r)
 }
 
-// writeAtomic replaces the file at path with data so that a crash can never
-// leave a half-written vault. It writes to a temp file in the same folder,
-// flushes it to disk, then renames it over the real file. A rename is
-// all-or-nothing: path holds either the whole old file or the whole new one.
-//
-// The temp file must be in the same folder: a rename cannot cross filesystems.
-//
-// Permissions are octal numbers (the 0o prefix) with three digits: owner,
-// group, everyone else. Each digit is the sum of 4 = read, 2 = write,
-// 1 = run (execute).
-//
-//	Mode   Letters     Who can do what
-//	0o600  rw-------   owner reads and writes, nobody else (the vault file)
-//	0o400  r--------   owner reads only
-//	0o640  rw-r-----   owner reads and writes, group reads
-//	0o644  rw-r--r--   owner reads and writes, everyone else reads (normal files)
-//	0o666  rw-rw-rw-   everyone reads and writes (never use for secrets)
-//	0o700  rwx------   owner reads, writes and runs (the vault directory)
-//	0o755  rwxr-xr-x   owner all, everyone else reads and runs (normal folders)
-//	0o777  rwxrwxrwx   everyone can do everything (never use)
-//
-// So 0o600 reads as: owner 6 (4+2 = read+write), group 0, others 0.
-//
-// Docs: https://pkg.go.dev/os#CreateTemp
-//
-//	https://pkg.go.dev/os#Rename
-//	https://pkg.go.dev/os#FileMode
+// writeAtomic writes data to a temp file in the same folder, then renames it over path, so a crash never leaves a half-written vault.
+// The file is 0o600 (owner reads and writes) and the folder 0o700 (owner only).
 func writeAtomic(path string, data []byte) (err error) {
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

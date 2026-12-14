@@ -10,8 +10,7 @@ import (
 	"time"
 )
 
-// Clipboard puts text on the system clipboard.
-// It is an interface so tests can use a fake instead of the real clipboard.
+// Clipboard puts text on the system clipboard; it is an interface so tests can use a fake.
 type Clipboard interface {
 	Copy(text string) error
 }
@@ -32,9 +31,8 @@ func (t clipTool) Copy(text string) error {
 	return nil
 }
 
-// chooseTool picks the first clipboard program that suits this machine.
-// Only tested on Fedora (Wayland); the other cases are untested on real machines.
-// have and getenv are parameters so tests can fake the machine; newClipboard passes the real ones.
+// chooseTool picks the clipboard program for this machine; have and getenv are parameters so tests can fake it.
+// Only tested on real machines with Fedora (Wayland).
 func chooseTool(have func(name string) bool, getenv func(key string) string) (clipTool, bool) {
 	wayland := getenv("WAYLAND_DISPLAY") != ""
 	x11 := getenv("DISPLAY") != ""

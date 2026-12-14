@@ -8,16 +8,16 @@ import (
 	"strings"
 )
 
-// The vault file does not exist.
+// ErrNoVault means the vault file does not exist.
 var ErrNoVault = errors.New("no vault found")
 
-// An entry with this code already exists.
+// ErrDuplicateCode means an entry with this code already exists.
 var ErrDuplicateCode = errors.New("duplicate code")
 
-// The master password is wrong.
+// ErrWrongPassword means the master password is wrong.
 var ErrWrongPassword = errors.New("wrong password")
 
-// No entry matches the code.
+// ErrNotFound means no entry matches the code.
 var ErrNotFound = errors.New("no entry matches")
 
 // AmbiguousError means a code matched several entries, so none was picked.
