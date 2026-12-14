@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"slices"
 	"strings"
 	"syscall"
 	"text/tabwriter"
@@ -138,14 +139,11 @@ func parseEdit(args []string) (editRequest, error) {
 	return req, nil
 }
 
-// cmdEdit changes the flagged fields of one entry, saves, and prints what changed.
+// cmdEdit changes one entry from the flags, or asks for each field when there are none.
 func cmdEdit(args []string) error {
 	req, err := parseEdit(args)
 	if err != nil {
 		return err
-	}
-	if !req.Password && req.Notes == nil && req.Tags == nil {
-		return errors.New(`nothing to change: give -p, -n "notes" or -t "tags"`)
 	}
 	// Check tags before the master password prompt.
 	var tags []string
@@ -159,45 +157,72 @@ func cmdEdit(args []string) error {
 	if err != nil {
 		return err
 	}
-	e, err := s.vault.FindOne(req.Code) // partial codes work, as in get and rm
+	before, err := s.vault.FindOne(req.Code) // partial codes work, as in get and rm
 	if err != nil {
 		return err
 	}
-	var password string
-	if req.Password {
-		if password, err = promptEntryPassword(e.Code); err != nil {
-			return err
+
+	after := before
+	if req.Password || req.Notes != nil || req.Tags != nil { // flags given, else ask for each field
+		var password string
+		if req.Password {
+			if password, err = promptEntryPassword(fmt.Sprintf("New password for %s: ", before.Code)); err != nil {
+				return err
+			}
+			if password == "" {
+				return errors.New("password cannot be empty")
+			}
 		}
+		req.apply(&after, tags, password)
+	} else if after, err = promptEdit(bufio.NewReader(os.Stdin), before); err != nil {
+		return err
 	}
 
-	var changed []string
-	err = s.vault.Update(e.Code, func(e *vault.Entry) {
-		changed = req.apply(e, tags, password)
-	})
-	if err != nil {
+	changed := changedFields(before, after)
+	if len(changed) == 0 {
+		fmt.Fprintln(os.Stderr, "nothing changed")
+		return nil
+	}
+	if err := s.vault.Update(before.Code, func(e *vault.Entry) { *e = after }); err != nil {
 		return err
 	}
 	if err := vault.Save(s.path, s.master, s.vault); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "updated %s: %s\n", e.Code, strings.Join(changed, ", "))
+	fmt.Fprintf(os.Stderr, "updated %s: %s\n", after.Code, strings.Join(changed, ", "))
 	return nil
 }
 
-// apply sets the requested fields on e and returns their names.
-func (r editRequest) apply(e *vault.Entry, tags []string, password string) []string {
-	var changed []string
+// apply sets the requested fields on e.
+func (r editRequest) apply(e *vault.Entry, tags []string, password string) {
 	if r.Notes != nil {
 		e.Notes = *r.Notes
-		changed = append(changed, "notes")
 	}
 	if r.Tags != nil {
 		e.Tags = tags
-		changed = append(changed, "tags")
 	}
 	if r.Password {
 		e.Password = password
+	}
+}
+
+// changedFields returns the names of the fields that differ between before and after.
+func changedFields(before, after vault.Entry) []string {
+	var changed []string
+	if before.Code != after.Code {
+		changed = append(changed, "code")
+	}
+	if before.Username != after.Username {
+		changed = append(changed, "username")
+	}
+	if before.Password != after.Password {
 		changed = append(changed, "password")
+	}
+	if before.Notes != after.Notes {
+		changed = append(changed, "notes")
+	}
+	if !slices.Equal(before.Tags, after.Tags) {
+		changed = append(changed, "tags")
 	}
 	return changed
 }

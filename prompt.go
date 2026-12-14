@@ -61,7 +61,7 @@ func promptNewPassword() (string, error) {
 	if password == "" {
 		return "", errors.New("password cannot be empty")
 	}
-	again, err := promptPassword("Repeat master password: ")
+	again, err := promptPassword("Confirm master password: ")
 	if err != nil {
 		return "", err
 	}
@@ -72,13 +72,11 @@ func promptNewPassword() (string, error) {
 }
 
 // promptEntryPassword asks twice for an entry's new password, so a typo cannot replace a working one.
-func promptEntryPassword(code string) (string, error) {
-	password, err := promptPassword(fmt.Sprintf("New password for %s: ", code))
-	if err != nil {
+// Enter alone returns "" without asking again.
+func promptEntryPassword(prompt string) (string, error) {
+	password, err := promptPassword(prompt)
+	if err != nil || password == "" {
 		return "", err
-	}
-	if password == "" {
-		return "", errors.New("password cannot be empty")
 	}
 	again, err := promptPassword("Repeat password: ")
 	if err != nil {
@@ -88,6 +86,48 @@ func promptEntryPassword(code string) (string, error) {
 		return "", errors.New("passwords do not match")
 	}
 	return password, nil
+}
+
+// promptEdit asks for each field of e, showing its current value; Enter keeps it.
+func promptEdit(in *bufio.Reader, e vault.Entry) (vault.Entry, error) {
+	var err error
+	if e.Code, err = promptKeep(in, "Code", e.Code); err != nil {
+		return e, err
+	}
+	if e.Username, err = promptKeep(in, "Username", e.Username); err != nil {
+		return e, err
+	}
+	password, err := promptEntryPassword("Password (Enter keeps it): ")
+	if err != nil {
+		return e, err
+	}
+	if password != "" {
+		e.Password = password
+	}
+	if e.Notes, err = promptKeep(in, "Notes", e.Notes); err != nil {
+		return e, err
+	}
+	for {
+		text, err := promptKeep(in, "Tags", strings.Join(e.Tags, " "))
+		if err != nil {
+			return e, err
+		}
+		tags, err := vault.ParseTags(text)
+		if err == nil {
+			e.Tags = tags
+			return e, nil
+		}
+		fmt.Fprintln(os.Stderr, err)
+	}
+}
+
+// promptKeep shows current in brackets and returns the answer, or current if the answer is empty.
+func promptKeep(in *bufio.Reader, label, current string) (string, error) {
+	answer, err := promptLine(in, fmt.Sprintf("%s [%s]: ", label, current))
+	if err != nil || answer == "" {
+		return current, err
+	}
+	return answer, nil
 }
 
 // promptEntry asks for every field of a new entry.

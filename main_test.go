@@ -93,32 +93,53 @@ func show(p *string) string {
 
 func TestEditApply(t *testing.T) {
 	tests := []struct {
-		name        string
-		req         editRequest
-		wantChanged []string
-		wantNotes   string
-		wantTags    []string
-		wantPass    string
+		name      string
+		req       editRequest
+		wantNotes string
+		wantTags  []string
+		wantPass  string
 	}{
-		{"notes only", editRequest{Notes: ptr("home")}, []string{"notes"}, "home", []string{"old"}, "old-pw"},
-		{"clear notes", editRequest{Notes: ptr("")}, []string{"notes"}, "", []string{"old"}, "old-pw"},
-		{"tags only", editRequest{Tags: ptr("a b")}, []string{"tags"}, "old notes", []string{"a", "b"}, "old-pw"},
-		{"password only", editRequest{Password: true}, []string{"password"}, "old notes", []string{"old"}, "new-pw"},
-		{"all three", editRequest{Notes: ptr("home"), Tags: ptr("a b"), Password: true},
-			[]string{"notes", "tags", "password"}, "home", []string{"a", "b"}, "new-pw"},
+		{"notes only", editRequest{Notes: ptr("home")}, "home", []string{"old"}, "old-pw"},
+		{"clear notes", editRequest{Notes: ptr("")}, "", []string{"old"}, "old-pw"},
+		{"tags only", editRequest{Tags: ptr("a b")}, "old notes", []string{"a", "b"}, "old-pw"},
+		{"password only", editRequest{Password: true}, "old notes", []string{"old"}, "new-pw"},
+		{"all three", editRequest{Notes: ptr("home"), Tags: ptr("a b"), Password: true}, "home", []string{"a", "b"}, "new-pw"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			e := vault.Entry{Notes: "old notes", Tags: []string{"old"}, Password: "old-pw"}
 
-			changed := tt.req.apply(&e, []string{"a", "b"}, "new-pw")
+			tt.req.apply(&e, []string{"a", "b"}, "new-pw")
 
-			if !slices.Equal(changed, tt.wantChanged) {
-				t.Errorf("changed = %v, want %v", changed, tt.wantChanged)
-			}
 			if e.Notes != tt.wantNotes || !slices.Equal(e.Tags, tt.wantTags) || e.Password != tt.wantPass {
 				t.Errorf("entry = notes %q, tags %v, password %q; want %q, %v, %q",
 					e.Notes, e.Tags, e.Password, tt.wantNotes, tt.wantTags, tt.wantPass)
+			}
+		})
+	}
+}
+
+func TestChangedFields(t *testing.T) {
+	before := vault.Entry{Code: "GMAIL1", Username: "me", Password: "pw", Notes: "n", Tags: []string{"a"}}
+	tests := []struct {
+		name   string
+		change func(*vault.Entry)
+		want   []string
+	}{
+		{"nothing", func(e *vault.Entry) {}, nil},
+		{"same value again", func(e *vault.Entry) { e.Notes = "n" }, nil},
+		{"code", func(e *vault.Entry) { e.Code = "GMAIL9" }, []string{"code"}},
+		{"username and tags", func(e *vault.Entry) { e.Username = "you"; e.Tags = []string{"b"} }, []string{"username", "tags"}},
+		{"password", func(e *vault.Entry) { e.Password = "new" }, []string{"password"}},
+		{"tags cleared", func(e *vault.Entry) { e.Tags = []string{} }, []string{"tags"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			after := before
+			after.Tags = slices.Clone(before.Tags)
+			tt.change(&after)
+			if got := changedFields(before, after); !slices.Equal(got, tt.want) {
+				t.Errorf("changedFields = %v, want %v", got, tt.want)
 			}
 		})
 	}
