@@ -57,16 +57,20 @@ pwvault/
   commands.go                init, add, ls, edit, rm, passwd, get
   args.go                    pull out positional code, then flag.Parse
   prompt.go                  hidden password prompt, y/N confirm
-  clipboard.go               Clipboard interface, clipboard programs, detached clearer
   config.go                  load config.json with defaults
   main_test.go
   internal/vault/
     vault.go                 Vault, Entry, Find, Add, Update, Remove
     store.go                 Load / Save (age encrypt, atomic write, backups)
     vault_test.go
+  internal/clipboard/
+    clipboard.go             Clipboard interface, WaitAndClear
+    clipboard_linux.go       New: wl-copy, xclip, xsel, or PowerShell inside WSL
+    clipboard_windows.go     New: native user32.dll calls
+    clipboard_other.go       New: macOS and others, not supported
 ```
 
-- Two packages: `main` for the CLI, `internal/vault` for the core. Files are cheap; packages are API boundaries, so only add one when the boundary pays for itself.
+- Three packages: `main` for the CLI, `internal/vault` for the core, `internal/clipboard` for the per-system clipboard code. Files are cheap; packages are API boundaries, so only add one when the boundary pays for itself.
 - `vault` is separate because it must be correct and testable without a terminal: it never prints, prompts or exits.
 - Split `clipboard` or `config` into their own packages only if they grow; moving them out later is quick.
 - No `utils` or `common` package; a helper lives in the file that uses it.

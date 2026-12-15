@@ -29,7 +29,7 @@ No security expert has reviewed the code for flaws, and I am the only person who
 | System | Status |
 | --- | --- |
 | Linux | Supported. Needs `wl-copy` (Wayland), or `xclip` or `xsel` (X11). Tested on Fedora with Wayland. |
-| Windows | Supported, as the Windows `.exe` or inside WSL. Copies through PowerShell. |
+| Windows | Supported, as the Windows `.exe` (copies directly) or inside WSL (copies through PowerShell, slower). |
 | macOS | Not supported. There is no macOS build, and the clipboard code does not use `pbcopy`. |
 
 On Windows the vault is `%USERPROFILE%\.pwvault\vault.age`. Inside WSL it is the Linux one, `~/.pwvault/vault.age`. They are separate files.
@@ -100,7 +100,6 @@ Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, a
 
 Not built yet:
 
-- copying on Windows without PowerShell, which is faster
 - a config file and `--clear N` to change the 30 seconds
 - clearing in the background, so the terminal is not blocked while it waits
 

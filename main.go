@@ -15,6 +15,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/Dyastinn/pwvault/internal/clipboard"
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
 
@@ -259,7 +260,7 @@ func cmdGet(args []string) error {
 		return fmt.Errorf("%s has no username", e.Code)
 	}
 
-	clip, err := newClipboard()
+	clip, err := clipboard.New()
 	if err != nil {
 		return err
 	}
@@ -296,7 +297,7 @@ func cmdGet(args []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied password of %s (user: %s), clearing in %s\n", e.Code, e.Username, clearAfter)
-	still, err := waitAndClear(ctx, clip, clearAfter, e.Password)
+	still, err := clipboard.WaitAndClear(ctx, clip, clearAfter, e.Password)
 	if err != nil {
 		return err
 	}

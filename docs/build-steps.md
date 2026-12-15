@@ -236,7 +236,7 @@ Goal: the prompt returns right away and the clipboard still clears.
   - Why: Win+V clipboard history kept every password copied with `clip.exe`, even after the clear.
   - Check: copy a fake password. Ctrl+V pastes it, but Win+V does not list it. After the clear, no blank entry appears in Win+V either.
 - [ ] 7.3 Native Windows clipboard (no PowerShell)
-  - Do: in a `clipboard_windows.go` file (Go builds it only for Windows), copy with the clipboard functions in `user32.dll` (`OpenClipboard`, `EmptyClipboard`, `SetClipboardData`), called through Go's `syscall` package. Set the same three history markers as 7.2. Read back with `GetClipboardData`. On Windows `newClipboard` returns this one; WSL and Linux keep the programs from 7.2.
+  - Do: move the clipboard code into its own package, `internal/clipboard`. In `clipboard_windows.go` (Go builds it only for Windows), copy with the clipboard functions in `user32.dll` (`OpenClipboard`, `EmptyClipboard`, `SetClipboardData`), called through Go's `syscall` package. Set the same three history markers as 7.2. Read back with `GetClipboardData`. On Windows `clipboard.New` returns this one; WSL and Linux keep the programs from 7.2.
   - Why: starting PowerShell takes about 3 seconds. The Windows `.exe` can call the clipboard directly, which is almost instant.
   - Check: on Windows, `pwvault gmail1` copies in well under a second. Ctrl+V pastes it, Win+V does not list it, and the clear empties it. `go test ./...` still passes in WSL.
 - [ ] 7.4 Clearer logic: clear only if it still matches (tested with the fake)
