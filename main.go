@@ -279,17 +279,22 @@ func cmdGet(args []string) error {
 		err := waitForEnter(waitCtx, os.Stdin)
 		cancel()
 		if err != nil {
-			if err := clip.Copy(""); err != nil {
-				return err
+			cleared, clearErr := clipboard.ClearIfUnchanged(clip, e.Username)
+			if clearErr != nil {
+				return clearErr
+			}
+			result := "clipboard cleared"
+			if !cleared {
+				result = "clipboard had changed, left it alone"
 			}
 			switch {
 			case ctx.Err() != nil:
-				fmt.Fprintln(os.Stderr, "interrupted, clipboard cleared")
+				fmt.Fprintf(os.Stderr, "interrupted, %s\n", result)
 				return nil
 			case errors.Is(err, context.DeadlineExceeded):
-				return fmt.Errorf("no Enter within %s, clipboard cleared", loginWait)
+				return fmt.Errorf("no Enter within %s, %s", loginWait, result)
 			}
-			return fmt.Errorf("%w, clipboard cleared", err)
+			return fmt.Errorf("%w, %s", err, result)
 		}
 	}
 
@@ -297,17 +302,17 @@ func cmdGet(args []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied password of %s (user: %s), clearing in %s\n", e.Code, e.Username, clearAfter)
-	still, err := clipboard.WaitAndClear(ctx, clip, clearAfter, e.Password)
+	cleared, err := clipboard.WaitAndClear(ctx, clip, clearAfter, e.Password)
 	if err != nil {
 		return err
 	}
 	if ctx.Err() != nil {
 		fmt.Fprint(os.Stderr, "interrupted, ")
 	}
-	if still {
+	if cleared {
 		fmt.Fprintln(os.Stderr, "clipboard still held the password, cleared")
 	} else {
-		fmt.Fprintln(os.Stderr, "clipboard had changed, cleared anyway")
+		fmt.Fprintln(os.Stderr, "clipboard had changed, left it alone")
 	}
 	return nil
 }

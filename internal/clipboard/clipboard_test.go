@@ -2,13 +2,15 @@ package clipboard
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 )
 
-// fakeClipboard remembers the last text copied.
+// fakeClipboard remembers the last text copied; Read fails with readErr if it is set.
 type fakeClipboard struct {
-	text string
+	text    string
+	readErr error
 }
 
 func (f *fakeClipboard) Copy(text string) error {
@@ -17,7 +19,7 @@ func (f *fakeClipboard) Copy(text string) error {
 }
 
 func (f *fakeClipboard) Read() (string, error) {
-	return f.text, nil
+	return f.text, f.readErr
 }
 
 func TestFakeClipboard(t *testing.T) {
@@ -32,26 +34,29 @@ func TestFakeClipboard(t *testing.T) {
 
 func TestWaitAndClear(t *testing.T) {
 	tests := []struct {
-		name      string
-		clipboard string
-		want      bool
+		name        string
+		clipboard   string
+		readErr     error
+		wantCleared bool
+		wantText    string
 	}{
-		{"still the password", "fake-password-123", true},
-		{"something else copied", "other text", false},
-		{"already empty", "", false},
+		{"still the password", "fake-password-123", nil, true, ""},
+		{"something else copied", "other text", nil, false, "other text"},
+		{"already empty", "", nil, false, ""},
+		{"read fails", "fake-password-123", errors.New("no clipboard"), true, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			c := &fakeClipboard{text: tt.clipboard}
-			still, err := WaitAndClear(context.Background(), c, time.Millisecond, "fake-password-123")
+			c := &fakeClipboard{text: tt.clipboard, readErr: tt.readErr}
+			cleared, err := WaitAndClear(context.Background(), c, time.Millisecond, "fake-password-123")
 			if err != nil {
 				t.Fatalf("WaitAndClear() error = %v", err)
 			}
-			if still != tt.want {
-				t.Errorf("still = %v, want %v", still, tt.want)
+			if cleared != tt.wantCleared {
+				t.Errorf("cleared = %v, want %v", cleared, tt.wantCleared)
 			}
-			if c.text != "" {
-				t.Errorf("clipboard holds %q, want it empty", c.text)
+			if c.text != tt.wantText {
+				t.Errorf("clipboard holds %q, want %q", c.text, tt.wantText)
 			}
 		})
 	}
@@ -71,5 +76,35 @@ func TestWaitAndClearCancelled(t *testing.T) {
 	}
 	if c.text != "" {
 		t.Errorf("clipboard holds %q, want it empty", c.text)
+	}
+}
+
+func TestClearIfUnchanged(t *testing.T) {
+	tests := []struct {
+		name        string
+		clipboard   string
+		readErr     error
+		wantCleared bool
+		wantText    string
+	}{
+		{"still the password", "fake-password-123", nil, true, ""},
+		{"something else copied", "other text", nil, false, "other text"},
+		{"already empty", "", nil, false, ""},
+		{"read fails", "fake-password-123", errors.New("no clipboard"), true, ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c := &fakeClipboard{text: tt.clipboard, readErr: tt.readErr}
+			cleared, err := ClearIfUnchanged(c, "fake-password-123")
+			if err != nil {
+				t.Fatalf("ClearIfUnchanged() error = %v", err)
+			}
+			if cleared != tt.wantCleared {
+				t.Errorf("cleared = %v, want %v", cleared, tt.wantCleared)
+			}
+			if c.text != tt.wantText {
+				t.Errorf("clipboard holds %q, want %q", c.text, tt.wantText)
+			}
+		})
 	}
 }
