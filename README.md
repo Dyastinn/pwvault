@@ -100,6 +100,7 @@ Every command that opens the vault asks for the master password in the terminal.
 | --- | --- |
 | `pwvault init` | Create the vault. Asks for a new master password twice. |
 | `pwvault add` | Add an entry: code, username, password, notes, tags. |
+| `pwvault import entries.json` | Add every entry in a JSON file, or none if any has a problem (see below). |
 | `pwvault ls` | List entries as a table (code, username, notes, tags, last updated). |
 | `pwvault ls -c gmail` | Only entries whose code contains `gmail`, ignoring case. |
 | `pwvault ls -t "personal email"` | Only entries that have all of those tags. |
@@ -121,6 +122,19 @@ About the code you type:
 - If several entries match, they are listed and nothing is copied. Type the full code.
 
 Put quoted text after `-c` and `-t`, for example `pwvault ls -t "work sap"`.
+
+### Importing many entries
+
+`pwvault import entries.json` reads a JSON list. Every entry must have all five keys; leave a value empty (`""`, or `[]` for tags) when there is nothing:
+
+```json
+[
+  {"Code": "GMAIL1", "Username": "jane", "Password": "…", "Notes": "Main email", "Tags": ["personal", "email"]},
+  {"Code": "FB1", "Username": "", "Password": "…", "Notes": "", "Tags": []}
+]
+```
+
+`Code` and `Password` must not be empty, and each tag is one word. If any entry has a problem (a missing or unknown key, a code already in the vault or twice in the file), nothing is imported and every problem is listed. The file holds passwords in plain text, so delete it after importing.
 
 More examples are in [docs/commands.md](docs/commands.md).
 

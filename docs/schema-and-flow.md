@@ -229,6 +229,7 @@ An entry with no username gives `GMAIL1 has no username`.
 | -------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------- |
 | `pwvault init`                   | Asks for a new master password twice and creates the vault. Refuses if one exists.                    | creates it     |
 | `pwvault add`                    | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes |
+| `pwvault import <file.json>`     | Adds every entry in the file, or none (see "Import file" below). Checks the file before asking for the master password. | yes |
 | `pwvault ls [-c text] [-t tags]` | Table of code, username, notes, tags, last updated. `-c`: code contains the text. `-t`: has all the tags. Never shows passwords. | no |
 | `pwvault edit <code> [flags]`    | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes            |
 | `pwvault rm <code>`              | Asks `delete GMAIL2? [y/N]:`. Only `y` deletes.                                                       | yes            |
@@ -259,6 +260,29 @@ New password for GMAIL1:
 Repeat password:
 updated GMAIL1: password, notes, tags
 ```
+
+### Import file
+
+A JSON list. Every entry has exactly these five keys, in any order; a value with nothing in it is `""` (or `[]` for `Tags`):
+
+```json
+[
+  {"Code": "GMAIL1", "Username": "jane", "Password": "…", "Notes": "Main email", "Tags": ["personal", "email"]},
+  {"Code": "FB1", "Username": "", "Password": "…", "Notes": "", "Tags": []}
+]
+```
+
+| Problem                                              | Message (nothing is imported)                       |
+| ---------------------------------------------------- | --------------------------------------------------- |
+| Not a JSON list, wrong type, unknown key like `Pasword` | `not a JSON list of entries: ...`                |
+| A key missing, or `null`                             | `entry 2: missing Notes, Tags (use "" or [] ...)`   |
+| A tag with a space, or a bad character               | `entry 1 (FB1): tag "work sap" has a space ...`     |
+| Empty `Code` or `Password`                           | `entry 3: code is required`                         |
+| Code already in the vault, or twice in the file      | `entry 2: add "gmail1": duplicate code`             |
+
+When the file itself is wrong (every row but the last two), the message ends with an example of the right format.
+
+On success: `imported 2 entries: GMAIL1, FB1`, then a reminder that the file still holds the passwords in plain text. The import is one save, so one backup.
 
 ---
 
@@ -298,6 +322,7 @@ The `vault` package returns these errors; `main` turns them into the messages ab
 | `FilterCode(text)` | Entries whose code contains the text   | none                              |
 | `FilterTags(tags)` | Entries that have all the tags         | none                              |
 | `Add(entry)`       | error                                  | `ErrDuplicateCode`                |
+| `AddAll(entries)`  | error; adds every entry or none        | all problems joined (`ErrDuplicateCode` among them) |
 | `Update(code, fn)` | error                                  | `ErrNotFound`, `ErrDuplicateCode` |
 | `Remove(code)`     | error                                  | `ErrNotFound`                     |
 

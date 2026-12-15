@@ -3,6 +3,7 @@
 package vault
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -44,6 +45,29 @@ func (v *Vault) Add(e Entry) error {
 	e.CreatedAt = time.Now().UTC()
 	e.UpdatedAt = e.CreatedAt
 	v.Entries = append(v.Entries, e)
+	return nil
+}
+
+// AddAll adds every entry, or none: it returns every problem (missing code or password, duplicate code) joined, leaving v unchanged.
+func (v *Vault) AddAll(entries []Entry) error {
+	trial := Vault{Entries: slices.Clone(v.Entries)} // try on a copy, so a problem changes nothing
+	var problems []error
+	for i, e := range entries {
+		switch {
+		case strings.TrimSpace(e.Code) == "":
+			problems = append(problems, fmt.Errorf("entry %d: code is required", i+1))
+		case e.Password == "":
+			problems = append(problems, fmt.Errorf("entry %d (%s): password is required", i+1, e.Code))
+		default:
+			if err := trial.Add(e); err != nil {
+				problems = append(problems, fmt.Errorf("entry %d: %w", i+1, err))
+			}
+		}
+	}
+	if len(problems) > 0 {
+		return errors.Join(problems...)
+	}
+	v.Entries = trial.Entries
 	return nil
 }
 

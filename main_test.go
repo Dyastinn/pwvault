@@ -249,3 +249,68 @@ func TestParseInterspersedUnknownFlag(t *testing.T) {
 		t.Error("error = nil, want unknown flag error")
 	}
 }
+
+func TestParseImport(t *testing.T) {
+	data := `[
+		{"Code": "GMAIL1", "Username": "jane", "Password": "fake-1", "Notes": "Main email", "Tags": ["Personal", "email", "email"]},
+		{"Code": "FB1", "Username": "", "Password": "fake-2", "Notes": "", "Tags": []}
+	]`
+	got, err := parseImport([]byte(data))
+	if err != nil {
+		t.Fatalf("parseImport() error = %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("got %d entries, want 2", len(got))
+	}
+	if got[0].Code != "GMAIL1" || got[0].Username != "jane" || got[0].Password != "fake-1" || got[0].Notes != "Main email" {
+		t.Errorf("entry 1 = %+v", got[0])
+	}
+	if !slices.Equal(got[0].Tags, []string{"personal", "email"}) {
+		t.Errorf("entry 1 tags = %q, want [personal email]", got[0].Tags)
+	}
+	if got[1].Code != "FB1" || got[1].Username != "" || len(got[1].Tags) != 0 {
+		t.Errorf("entry 2 = %+v", got[1])
+	}
+}
+
+func TestParseImportErrors(t *testing.T) {
+	const ok = `"Code": "FB1", "Username": "", "Password": "fake", "Notes": ""`
+	tests := []struct {
+		name string
+		data string
+		want string // must appear in the error
+	}{
+		{"not JSON", `Code=FB1`, "not a JSON list"},
+		{"an object, not a list", `{` + ok + `, "Tags": []}`, "not a JSON list"},
+		{"text after the list", `[{` + ok + `, "Tags": []}] extra`, "more text"},
+		{"empty list", `[]`, "no entries"},
+		{"missing keys", `[{"Code": "FB1", "Password": "fake"}]`, "entry 1: missing Username, Notes, Tags"},
+		{"null counts as missing", `[{` + ok + `, "Tags": null}]`, "entry 1: missing Tags"},
+		{"unknown key", `[{` + ok + `, "Tags": [], "Pasword": "x"}]`, "Pasword"},
+		{"tags as text", `[{` + ok + `, "Tags": "work"}]`, "not a JSON list"},
+		{"number instead of text", `[{"Code": 1, "Username": "", "Password": "fake", "Notes": "", "Tags": []}]`, "not a JSON list"},
+		{"tag with a space", `[{` + ok + `, "Tags": ["work sap"]}]`, `entry 1 (FB1): tag "work sap" has a space`},
+		{"bad tag", `[{` + ok + `, "Tags": ["a,b"]}]`, `entry 1 (FB1): invalid tag`},
+		{"second entry named", `[{` + ok + `, "Tags": []}, {"Code": "X"}]`, "entry 2: missing"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := parseImport([]byte(tt.data))
+			if err == nil {
+				t.Fatal("parseImport() error = nil, want an error")
+			}
+			if !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error %q does not mention %q", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestRunImportArgs(t *testing.T) {
+	// Must fail before reading a file or asking for the master password.
+	for _, args := range [][]string{{"import"}, {"import", "a.json", "b.json"}} {
+		if err := run(args); err == nil {
+			t.Errorf("run(%q) error = nil, want a usage error", args)
+		}
+	}
+}

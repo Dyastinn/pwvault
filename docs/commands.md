@@ -36,6 +36,7 @@ The prompts need a real terminal. The vault is `~/.pwvault/vault.age` (on Window
 go run . help                         # show usage (also -h, --help)
 go run . init                         # create the vault (asks for a new master password twice)
 go run . add                          # add an entry (code, username, password, notes, tags)
+go run . import entries.json          # add every entry in the file, or none (format in the README)
 go run . ls                           # list every entry as a table
 go run . ls -c gmail                  # code contains "gmail", ignoring case
 go run . ls -t "personal email"       # has both tags

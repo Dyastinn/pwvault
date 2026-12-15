@@ -88,6 +88,61 @@ func TestVaultAddDifferent(t *testing.T) {
 	}
 }
 
+func TestVaultAddAll(t *testing.T) {
+	v := Vault{Entries: []Entry{{Code: "GMAIL1", Password: "fake-1"}}}
+	err := v.AddAll([]Entry{
+		{Code: "FB1", Password: "fake-2", Tags: []string{"social"}},
+		{Code: "SAP11", Password: "fake-3"},
+	})
+	if err != nil {
+		t.Fatalf("AddAll() error = %v", err)
+	}
+	if len(v.Entries) != 3 {
+		t.Fatalf("vault holds %d entries, want 3", len(v.Entries))
+	}
+	for _, e := range v.Entries[1:] {
+		if e.ID == "" || e.CreatedAt.IsZero() {
+			t.Errorf("%s: ID or time not set", e.Code)
+		}
+	}
+}
+
+func TestVaultAddAllProblems(t *testing.T) {
+	tests := []struct {
+		name    string
+		entries []Entry
+		want    []string // each must appear in the error
+		dup     bool     // the error wraps ErrDuplicateCode
+	}{
+		{"already in the vault", []Entry{{Code: "gmail1", Password: "fake"}}, []string{"entry 1"}, true},
+		{"twice in the file", []Entry{{Code: "FB1", Password: "fake"}, {Code: "fb1", Password: "fake"}}, []string{"entry 2"}, true},
+		{"no code", []Entry{{Code: " ", Password: "fake"}}, []string{"entry 1: code is required"}, false},
+		{"no password", []Entry{{Code: "FB1"}}, []string{"entry 1 (FB1): password is required"}, false},
+		{"every problem listed", []Entry{{Code: "FB1"}, {Code: "GMAIL1", Password: "fake"}, {Code: "", Password: "fake"}},
+			[]string{"entry 1 (FB1): password", "entry 2", "entry 3: code"}, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			v := Vault{Entries: []Entry{{Code: "GMAIL1", Password: "fake-1"}}}
+			err := v.AddAll(append(tt.entries, Entry{Code: "OK1", Password: "fake"}))
+			if err == nil {
+				t.Fatal("AddAll() error = nil, want problems")
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not mention %q", err, w)
+				}
+			}
+			if errors.Is(err, ErrDuplicateCode) != tt.dup {
+				t.Errorf("errors.Is(err, ErrDuplicateCode) = %v, want %v", !tt.dup, tt.dup)
+			}
+			if len(v.Entries) != 1 {
+				t.Errorf("vault holds %d entries, want it unchanged (1)", len(v.Entries))
+			}
+		})
+	}
+}
+
 func TestVaultFilterCode(t *testing.T) {
 	v := Vault{Entries: []Entry{
 		{Code: "GMAIL1"},

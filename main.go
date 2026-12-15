@@ -2,7 +2,9 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -16,6 +18,7 @@ import (
 	"syscall"
 	"text/tabwriter"
 	"time"
+	"unicode"
 
 	"github.com/Dyastinn/pwvault/internal/clipboard"
 	"github.com/Dyastinn/pwvault/internal/detach"
@@ -38,6 +41,7 @@ const usage = `usage: pwvault <command>
                                   -l (--login): copy the username first, Enter copies the password
   pwvault init                    create a new vault
   pwvault add                     add an entry
+  pwvault import <file.json>      add every entry in a JSON file (all or none)
   pwvault ls [-c text] [-t tags]  list entries  (passwords not included)
   pwvault rm <code>               delete an entry
   pwvault edit <code> [-p password] [-n notes] [-t tags]
@@ -63,6 +67,8 @@ func run(args []string) error {
 		return cmdInit()
 	case "add":
 		return cmdAdd()
+	case "import":
+		return cmdImport(args[1:])
 	case "ls":
 		return cmdLs(args[1:])
 	case "rm":
@@ -654,4 +660,109 @@ func cmdUninstall(args []string) error {
 		fmt.Fprintln(os.Stderr, "your vault was not touched:", filepath.Dir(vaultPath), "(`pwvault reset` deletes it)")
 	}
 	return nil
+}
+
+// importFormat is shown when an import file is wrong, so the user sees what it should look like.
+const importFormat = `the file must look like this (every key in every entry; "" or [] when empty):
+
+  [
+    {"Code": "GMAIL1", "Username": "jane", "Password": "...", "Notes": "Main email", "Tags": ["personal", "email"]},
+    {"Code": "FB1", "Username": "", "Password": "...", "Notes": "", "Tags": []}
+  ]`
+
+// importEntry is one entry in an import file; every key must be there, and a nil field means it was missing or null.
+type importEntry struct {
+	Code     *string
+	Username *string
+	Password *string
+	Notes    *string
+	Tags     *[]string
+}
+
+// parseImport reads an import file: a JSON list of entries that each have exactly the keys Code, Username, Password, Notes and Tags.
+func parseImport(data []byte) ([]vault.Entry, error) {
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields() // a typo like "Pasword" is an error
+	var list []importEntry
+	if err := dec.Decode(&list); err != nil {
+		return nil, fmt.Errorf("not a JSON list of entries: %w", err)
+	}
+	if dec.More() {
+		return nil, errors.New("not a JSON list of entries: more text after the list")
+	}
+	if len(list) == 0 {
+		return nil, errors.New("the file has no entries")
+	}
+
+	entries := make([]vault.Entry, 0, len(list))
+	var problems []error
+	for i, in := range list {
+		var missing []string
+		for _, f := range []struct {
+			key   string
+			found bool
+		}{{"Code", in.Code != nil}, {"Username", in.Username != nil}, {"Password", in.Password != nil}, {"Notes", in.Notes != nil}, {"Tags", in.Tags != nil}} {
+			if !f.found {
+				missing = append(missing, f.key)
+			}
+		}
+		if len(missing) > 0 {
+			problems = append(problems, fmt.Errorf("entry %d: missing %s (use \"\" or [] when there is nothing)", i+1, strings.Join(missing, ", ")))
+			continue
+		}
+		if j := slices.IndexFunc(*in.Tags, func(t string) bool { return strings.ContainsFunc(t, unicode.IsSpace) }); j >= 0 {
+			problems = append(problems, fmt.Errorf("entry %d (%s): tag %q has a space: use one tag per item", i+1, *in.Code, (*in.Tags)[j]))
+			continue
+		}
+		tags, err := vault.ParseTags(strings.Join(*in.Tags, " "))
+		if err != nil {
+			problems = append(problems, fmt.Errorf("entry %d (%s): %w", i+1, *in.Code, err))
+			continue
+		}
+		entries = append(entries, vault.Entry{Code: *in.Code, Username: *in.Username, Password: *in.Password, Notes: *in.Notes, Tags: tags})
+	}
+	if len(problems) > 0 {
+		return nil, errors.Join(problems...)
+	}
+	return entries, nil
+}
+
+// cmdImport adds every entry in a JSON file to the vault, or none if any entry has a problem.
+func cmdImport(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: pwvault import <file.json>")
+	}
+	path := args[0]
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	entries, err := parseImport(data) // before the master password, so a bad file fails fast
+	if err != nil {
+		return fmt.Errorf("nothing imported from %s:\n%s\n\n%s", path, indent(err), importFormat)
+	}
+
+	s, err := openVault()
+	if err != nil {
+		return err
+	}
+	if err := s.vault.AddAll(entries); err != nil {
+		return fmt.Errorf("nothing imported from %s:\n%s", path, indent(err))
+	}
+	if err := vault.Save(s.path, s.master, s.vault, s.cfg.MaxBackups); err != nil {
+		return err
+	}
+
+	codes := make([]string, len(entries))
+	for i, e := range entries {
+		codes[i] = e.Code
+	}
+	fmt.Fprintf(os.Stderr, "imported %d entries: %s\n", len(entries), strings.Join(codes, ", "))
+	fmt.Fprintf(os.Stderr, "%s still holds the passwords in plain text: delete it\n", path)
+	return nil
+}
+
+// indent puts two spaces before each line of err, so a list of problems stands out.
+func indent(err error) string {
+	return "  " + strings.ReplaceAll(err.Error(), "\n", "\n  ")
 }
