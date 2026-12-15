@@ -4,7 +4,7 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 
 ## Read these first
 
-- `pwvault — Plan.md`: the full plan and decisions. Source of truth.
+- `docs/plan.md`: the full plan and decisions. Source of truth.
 - `docs/build-steps.md`: baby-step checklist. Tick a box when a step is done and checked.
 - `docs/schema-and-flow.md`: data schema and user flow in plain language.
 - `docs/release.md`: how releases are built (GoReleaser on a `v*` tag).
@@ -22,7 +22,7 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 - Linux (including WSL) and Windows are supported; macOS is not.
 - Clipboard code is in `internal/clipboard`, one file per system (`clipboard_linux.go`, `clipboard_windows.go`, `clipboard_other.go`), each with its own `New`.
 - The background clearer is started by `internal/detach`, one file per system the same way (`setsid` on Linux, `DETACHED_PROCESS` on Windows).
-- Installing (Step 8) is in `internal/install`, one file per system: Windows copies to `%LOCALAPPDATA%\pwvault` and edits the user PATH in the registry; Linux copies to `~/.local/bin`. Double-clicking `pwvault.exe` installs it.
+- Installing is `go install` or `pwvault install` only (no double-click, packages or installer). `internal/install`, one file per system: Windows copies to `%LOCALAPPDATA%\Programs\pwvault` and edits the user PATH in the registry; Linux copies to `~/.local/bin`.
 - Copies on Windows are kept out of Win+V history: native `user32.dll` calls on Windows, PowerShell inside WSL. Never use `clip.exe`.
 - `go test ./...` must pass on Linux and Windows without a real clipboard (fake clipboard, `t.TempDir()`).
 

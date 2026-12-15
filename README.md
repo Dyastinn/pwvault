@@ -40,27 +40,7 @@ On Windows the vault is `%USERPROFILE%\.pwvault\vault.age`. Inside WSL it is the
 
 ## Install
 
-Download the archive for your system from the [Releases](https://github.com/Dyastinn/pwvault/releases) page. Most PCs need `amd64`; use `arm64` only on ARM machines.
-
-**Windows** (PowerShell, in the folder you downloaded to; no admin needed):
-
-```powershell
-$dir = "$env:LOCALAPPDATA\pwvault"
-Expand-Archive .\pwvault_*_windows_amd64.zip -DestinationPath $dir -Force
-[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$dir", "User")
-```
-
-Open a new terminal and run `pwvault help`. Windows may warn that the publisher is unknown, because the program is not signed: choose **More info**, then **Run anyway**. Run the `Path` line only once; to update, just unpack the new zip over the old one.
-
-**Linux** (in the folder you downloaded to):
-
-```bash
-tar -xzf pwvault_*_linux_amd64.tar.gz pwvault
-mkdir -p ~/.local/bin && mv pwvault ~/.local/bin/
-sudo dnf install wl-clipboard    # Fedora; or xclip / xsel on X11
-```
-
-`~/.local/bin` is on the `PATH` on Fedora. Run `pwvault help` to check.
+Two ways: with Go, or by downloading the program and running `pwvault install`.
 
 **With Go** (any system, if you already have Go):
 
@@ -68,7 +48,25 @@ sudo dnf install wl-clipboard    # Fedora; or xclip / xsel on X11
 go install github.com/Dyastinn/pwvault@latest
 ```
 
-This builds the newest release into `~/go/bin` (on Windows `%USERPROFILE%\go\bin`). Make sure that folder is on your `PATH`; on Linux you still need a clipboard program.
+This builds the newest release into `~/go/bin` (on Windows `%USERPROFILE%\go\bin`). Make sure that folder is on your `PATH`.
+
+**From a download:** get the archive for your system from the [Releases](https://github.com/Dyastinn/pwvault/releases) page (most PCs need `amd64`; `arm64` only on ARM machines), unpack it, and run `install` from that folder:
+
+```powershell
+.\pwvault.exe install        # Windows (PowerShell): copies it to %LOCALAPPDATA%\Programs\pwvault and adds that to your PATH
+```
+
+```bash
+./pwvault install            # Linux: copies it to ~/.local/bin
+```
+
+Open a new terminal and type `pwvault help`. No admin rights are needed. To update, run `install` from the newer download.
+
+Windows may warn that the publisher is unknown, because the program is not signed: choose **More info**, then **Run anyway**.
+
+**Linux** also needs a clipboard program: `sudo dnf install wl-clipboard` on Fedora, or `xclip` / `xsel` on X11.
+
+**Uninstall:** `pwvault uninstall` takes it off the PATH and deletes the program (for a `go install` copy, delete it from `~/go/bin`). Your vault in `~/.pwvault` stays; `pwvault reset` deletes that.
 
 ## Build
 
@@ -112,6 +110,8 @@ Every command asks for the master password in the terminal. Passwords are never 
 | `pwvault rm gmail1` | Delete an entry after a `[y/N]` question. |
 | `pwvault passwd` | Change the master password. Older backups keep the old one. |
 | `pwvault reset` | Delete the vault and all backups. You must type a confirmation phrase. |
+| `pwvault install` | Copy pwvault to its folder and put it on the PATH. |
+| `pwvault uninstall` | Take pwvault off the PATH and delete it. The vault stays. |
 
 About the code you type:
 
@@ -125,7 +125,7 @@ More examples are in [docs/commands.md](docs/commands.md).
 
 ## Docs
 
-- [Plan](<pwvault — Plan.md>)
+- [Plan](docs/plan.md)
 - [Schema and flow](docs/schema-and-flow.md)
 - [Build steps](docs/build-steps.md)
 - [Commands](docs/commands.md)
@@ -148,8 +148,6 @@ A value of 0 or less, a broken file, or an unknown key is an error, shown before
 
 ## Status
 
-Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, backups, the background clear and `config.json` all work.
-
-Next: Step 8, install by double-click on Windows (`pwvault install`, `pwvault uninstall`). Until then, use the steps in [Install](#install).
+Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, backups, the background clear, `config.json`, and `install` / `uninstall` all work.
 
 See the build steps for progress.

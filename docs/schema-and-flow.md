@@ -3,7 +3,7 @@
 `pwvault` copies a saved password to your clipboard from a short code.
 Type `pwvault gmail1`, enter your master password, paste.
 
-Based on `pwvault — Plan.md`.
+Based on `plan.md`.
 
 ---
 
@@ -87,7 +87,7 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 | `~/.pwvault/config.json`      | Settings: `clear_seconds`, `login_seconds`, `max_backups` | no (no secrets) |
 | `~/.pwvault/backups/`         | Last 10 copies of `vault.age` (`max_backups`)  | yes       |
 
-The program itself is installed apart from the data (Step 8): `%LOCALAPPDATA%\pwvault\pwvault.exe` on Windows, `~/.local/bin/pwvault` on Linux. Uninstalling removes only the program.
+The program itself is installed apart from the data, by `go install` or `pwvault install` (`%LOCALAPPDATA%\Programs\pwvault` on Windows, `~/.local/bin` on Linux). `pwvault uninstall` never touches `~/.pwvault`.
 
 ---
 
