@@ -70,6 +70,15 @@ func TestRunPasswdArgs(t *testing.T) {
 	}
 }
 
+func TestRunClearArgs(t *testing.T) {
+	// Bad arguments must fail before stdin is read, so the test never blocks.
+	for _, args := range [][]string{{"__clear"}, {"__clear", "abc"}, {"__clear", "0"}, {"__clear", "-5"}, {"__clear", "2", "extra"}} {
+		if err := run(args); err == nil {
+			t.Errorf("run(%q) error = nil, want an error", args)
+		}
+	}
+}
+
 func TestParseEdit(t *testing.T) {
 	tests := []struct {
 		name      string

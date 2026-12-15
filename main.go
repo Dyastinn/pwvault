@@ -10,12 +10,14 @@ import (
 	"os"
 	"os/signal"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"text/tabwriter"
 	"time"
 
 	"github.com/Dyastinn/pwvault/internal/clipboard"
+	"github.com/Dyastinn/pwvault/internal/detach"
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
 
@@ -66,6 +68,8 @@ func run(args []string) error {
 		return cmdPasswd(args[1:])
 	case "reset":
 		return cmdReset()
+	case "__clear": // hidden: the background clearer, not in usage
+		return cmdClear(args[1:])
 	default:
 		return cmdGet(args)
 	}
@@ -234,7 +238,7 @@ const clearAfter = 30 * time.Second
 // loginWait is how long `-l` waits for Enter before it clears the username.
 const loginWait = 3 * time.Minute
 
-// cmdGet handles "pwvault <code> [-l]": it copies the password, waits, then clears the clipboard.
+// cmdGet handles "pwvault <code> [-l]": it copies the password and leaves the clear to a background clearer.
 func cmdGet(args []string) error {
 	fs := flag.NewFlagSet("get", flag.ContinueOnError)
 	fs.SetOutput(io.Discard) // main prints the error
@@ -265,8 +269,7 @@ func cmdGet(args []string) error {
 		return err
 	}
 
-	// Ctrl+C or a closed terminal cancels ctx, so the wait ends early and the clipboard is still cleared.
-	// Set up before Copy so there is no gap; kill -9 still cannot be caught.
+	// Ctrl+C or a closed terminal cancels ctx, so a wait here (Enter for -l, or the fallback clear) ends early and still clears.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
@@ -302,6 +305,14 @@ func cmdGet(args []string) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied password of %s (user: %s), clearing in %s\n", e.Code, e.Username, clearAfter)
+	exe, err := os.Executable()
+	if err == nil {
+		err = detach.Start(e.Password, exe, "__clear", strconv.Itoa(int(clearAfter.Seconds())))
+	}
+	if err == nil {
+		return nil
+	}
+	fmt.Fprintf(os.Stderr, "could not clear in the background (%v), waiting here instead\n", err)
 	cleared, err := clipboard.WaitAndClear(ctx, clip, clearAfter, e.Password)
 	if err != nil {
 		return err
@@ -315,6 +326,30 @@ func cmdGet(args []string) error {
 		fmt.Fprintln(os.Stderr, "clipboard had changed, left it alone")
 	}
 	return nil
+}
+
+// cmdClear is the background clearer: it reads the password from stdin, waits, then clears the clipboard if it still holds it.
+func cmdClear(args []string) error {
+	if len(args) != 1 {
+		return errors.New("usage: pwvault __clear <seconds>")
+	}
+	seconds, err := strconv.Atoi(args[0])
+	if err != nil || seconds <= 0 {
+		return fmt.Errorf("__clear: %q is not a whole number of seconds above 0", args[0])
+	}
+	password, err := io.ReadAll(os.Stdin)
+	if err != nil {
+		return fmt.Errorf("__clear: read password: %w", err)
+	}
+	if len(password) == 0 {
+		return errors.New("__clear: no password on stdin")
+	}
+	clip, err := clipboard.New()
+	if err != nil {
+		return err
+	}
+	_, err = clipboard.WaitAndClear(context.Background(), clip, time.Duration(seconds)*time.Second, string(password))
+	return err
 }
 
 // waitForEnter returns nil once r gives a line, or ctx.Err() if ctx ends first.
