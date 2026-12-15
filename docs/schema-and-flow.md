@@ -3,7 +3,7 @@
 `pwvault` copies a saved password to your clipboard from a short code.
 Type `pwvault gmail1`, enter your master password, paste.
 
-Based on `plan.md`.
+It runs on Linux (including WSL) and Windows. On Windows, `~` below means `%USERPROFILE%` (for example `C:\Users\you`).
 
 ---
 
@@ -23,13 +23,6 @@ There is no database. Everything lives in one encrypted file:
    on disk)           age + scrypt
 ```
 
-### The Vault
-
-| Field     | What it is                                                              |
-| --------- | ----------------------------------------------------------------------- |
-| `Version` | Format number, starts at 1. Lets old vaults be upgraded if this changes. |
-| `Entries` | The list of saved accounts.                                             |
-
 ### One entry
 
 This is what you see:
@@ -46,25 +39,24 @@ GMAIL1
 
 Each entry has eight fields:
 
-| Field       | Filled by | Rules                                                                                   |
-| ----------- | --------- | --------------------------------------------------------------------------------------- |
-| `ID`        | pwvault   | Unique id (UUID v7: time, then random). Never shown, never typed.                       |
-| `Code`      | you       | Your speed-dial key, like `GMAIL1`. Required, unique, kept exactly as typed.             |
-| `Username`  | you       | Optional.                                                                               |
-| `Password`  | you       | Required. Copied to the clipboard, never printed.                                       |
-| `Notes`     | you       | Optional free text.                                                                     |
-| `Tags`      | you       | Optional labels for filtering. See "Tag rules" below.                                   |
-| `CreatedAt` | pwvault   | Set once, when the entry is added.                                                      |
-| `UpdatedAt` | pwvault   | Refreshed on every edit. `ls` shows it as "85d ago".                                    |
+| Field       | Filled by | Rules                                                                 |
+| ----------- | --------- | --------------------------------------------------------------------- |
+| `ID`        | pwvault   | Unique id (UUID v7: time, then random). Never shown, never typed.     |
+| `Code`      | you       | Your speed-dial key, like `GMAIL1`. Required, unique, kept as typed.  |
+| `Username`  | you       | Optional.                                                             |
+| `Password`  | you       | Required. Copied to the clipboard, never printed.                     |
+| `Notes`     | you       | Optional free text.                                                   |
+| `Tags`      | you       | Optional labels for filtering. See "Tag rules" below.                 |
+| `CreatedAt` | pwvault   | Set once, when the entry is added.                                    |
+| `UpdatedAt` | pwvault   | Refreshed on every edit. `ls` shows it as "85d ago".                  |
 
 ### As saved (before encryption)
 
 ```json
 {
-  "Version": 1,
   "Entries": [
     {
-      "ID": "6f1c2b0e-8a3d-4b57-9e0a-2d4f7c1a9b11",
+      "ID": "0193a1b2-8a3d-7b57-9e0a-2d4f7c1a9b11",
       "Code": "GMAIL1",
       "Username": "jane",
       "Password": "correct horse battery staple",
@@ -81,13 +73,38 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 
 ### Other files
 
-| File                          | Holds                                          | Encrypted |
-| ----------------------------- | ---------------------------------------------- | --------- |
-| `~/.pwvault/vault.age`        | All entries                                    | yes       |
-| `~/.pwvault/config.json`      | Settings: `clear_seconds`, `login_seconds`, `max_backups` | no (no secrets) |
-| `~/.pwvault/backups/`         | Last 10 copies of `vault.age` (`max_backups`)  | yes       |
+| File                     | Holds                                                        | Encrypted |
+| ------------------------ | ------------------------------------------------------------ | --------- |
+| `~/.pwvault/vault.age`   | All entries                                                  | yes       |
+| `~/.pwvault/config.json` | Settings (optional, see below)                               | no        |
+| `~/.pwvault/backups/`    | The last copies of `vault.age`, one per save (10 by default) | yes       |
 
-The program itself is installed apart from the data, by `go install` or `pwvault install` (`%LOCALAPPDATA%\Programs\pwvault` on Windows, `~/.local/bin` on Linux). `pwvault uninstall` never touches `~/.pwvault`.
+The vault file is readable only by you (`0600`), and so is the folder (`0700`).
+
+### Settings: `config.json`
+
+Optional. Leave out any key to keep its default.
+
+| Key             | Default | What it sets                                                 |
+| --------------- | ------- | ------------------------------------------------------------ |
+| `clear_seconds` | 30      | How long the password stays on the clipboard.                |
+| `login_seconds` | 180     | How long `-l` waits for Enter before it clears the username. |
+| `max_backups`   | 10      | How many backups of the vault are kept.                      |
+
+```json
+{"clear_seconds": 10, "login_seconds": 60, "max_backups": 5}
+```
+
+A value of 0 or less, a broken file, or an unknown key is an error, shown before the master password is asked.
+
+### The program itself
+
+Installed apart from the data, by `go install` or `pwvault install`:
+
+- Windows: `%LOCALAPPDATA%\Programs\pwvault\pwvault.exe`, added to your user PATH.
+- Linux: `~/.local/bin/pwvault`.
+
+`pwvault uninstall` removes only the program, never `~/.pwvault`.
 
 ---
 
@@ -97,7 +114,6 @@ The program itself is installed apart from the data, by `go install` or `pwvault
 
 - `GMAIL1` and `gmail1` are the same code, so you cannot add both.
 - Stored as you typed it.
-- Permanent. There is no renumbering.
 - There is no separate name field. Make the code descriptive, or use notes.
 
 ### Tag rules
@@ -120,17 +136,13 @@ Anywhere a command takes a code, pwvault tries these in order and stops at the f
 
 ```
 $ pwvault gmail
-Master password: ********
-several entries match "gmail":
-  GMAIL1
-  GMAIL2
-  GMAIL3
-type the full code
+Master password:
+several entries match "gmail": GMAIL1, GMAIL2, GMAIL3 (type the full code)
 ```
 
 ---
 
-## 3. Unlock (every command starts here)
+## 3. Unlock (every command that opens the vault starts here)
 
 pwvault asks for the master password every time and keeps nothing between runs.
 
@@ -138,15 +150,18 @@ pwvault asks for the master password every time and keeps nothing between runs.
 START
   |
   v
-Does vault.age exist?
-  |-- no  --> "no vault found, run: pwvault init"       (stop)
+Is config.json valid (or missing)?
+  |-- no  --> error naming the problem                     (stop)
   v yes
-Ask for master password (typing hidden)
+Does vault.age exist?
+  |-- no  --> "no vault found: run `pwvault init` first"   (stop)
+  v yes
+Ask for the master password (typing hidden)
   |
   v
 Decrypt in memory
-  |-- wrong password --> "wrong master password"        (stop, nothing copied)
-  |-- damaged file   --> "vault unreadable"             (stop, file untouched)
+  |-- wrong password --> "decrypt vault: wrong password"   (stop, nothing copied)
+  |-- damaged file   --> "decrypt vault: ..."              (stop, file untouched)
   v ok
 Run the command
   |
@@ -154,7 +169,7 @@ Run the command
 Did the command change the vault?
   |-- no  --> done
   v yes
-Save: back up old file -> write temp file -> swap it in
+Save: back up the old file -> write a temp file -> swap it in
   |
   v
 done
@@ -176,12 +191,10 @@ Find the entry (exact, then partial, then the list of matches)
 Copy the password to the clipboard
   |-- no clipboard program --> error        (the password is never printed instead)
   v
-Show:  GMAIL1
-         Username: jane
-         Password: copied (clears in 30s)
+Show:  copied password of GMAIL1 (user: jane), clearing in 30s
   |
   v
-Prompt returns right away.
+The prompt returns right away.
 A background process (survives closing the terminal) waits 30 seconds.
   |
   v
@@ -190,8 +203,9 @@ Is the clipboard still your password?
   |-- no  --> leave it alone (you copied something else)
 ```
 
-**Change the timer:**
-- Set `clear_seconds` in `config.json`. There is no per-command flag.
+- Change the wait with `clear_seconds` in `config.json`. There is no per-command flag.
+- On Windows, copied passwords are kept out of Win+V clipboard history and cloud sync.
+- If the background process cannot start, pwvault waits and clears in the terminal instead. Ctrl+C then clears at once.
 
 ### Username first: `pwvault gmail1 -l` or `--login`
 
@@ -199,85 +213,94 @@ For login forms where you paste the username, then the password.
 
 ```
 1. Username is copied              --> paste it into the login form
-2. Come back, press Enter          --> pwvault waits (gives up after a few
-                                       minutes; only the username was copied)
-3. Password is copied              --> same 30-second timed clear as above
+2. Come back, press Enter          --> pwvault waits up to 3 minutes (login_seconds).
+                                       Ctrl+C or no Enter in time: the username is
+                                       cleared and the password is never copied.
+3. Password is copied              --> same timed clear as above
 ```
+
+An entry with no username gives `GMAIL1 has no username`.
 
 ---
 
 ## 5. Other commands
 
-| Command                              | What happens                                                                                        | Changes vault? |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------- | -------------- |
-| `pwvault init`                       | Asks for a new master password twice and creates the vault. Refuses if one exists.                  | creates it     |
-| `pwvault reset`                      | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed.   | deletes it     |
-| `pwvault add`                        | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes          |
-| `pwvault ls [-c "code"] [-t "tags"]` | Table of code, username, notes, tags, last updated. -c: code contains the text. -t: has all the tags. Never shows passwords.     | no             |
-| `pwvault edit <code> [flags]`        | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes          |
-| `pwvault rm <code>`                  | Asks `Delete GMAIL2 (jane)? [y/N]`. Only `y` deletes.                                              | yes            |
-| `pwvault passwd`                     | Asks for current and new master password, then re-encrypts the file.                                | re-encrypts    |
+| Command                          | What happens                                                                                          | Changes vault? |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------- | -------------- |
+| `pwvault init`                   | Asks for a new master password twice and creates the vault. Refuses if one exists.                    | creates it     |
+| `pwvault add`                    | Asks for code, username, password, notes, tags. A code that already exists (any case) is asked again. | yes |
+| `pwvault ls [-c text] [-t tags]` | Table of code, username, notes, tags, last updated. `-c`: code contains the text. `-t`: has all the tags. Never shows passwords. | no |
+| `pwvault edit <code> [flags]`    | Changes the fields you name. With no flags, walks through every field; Enter keeps the current value. | yes            |
+| `pwvault rm <code>`              | Asks `delete GMAIL2? [y/N]:`. Only `y` deletes.                                                       | yes            |
+| `pwvault passwd`                 | Asks for the current master password, then the new one twice, then re-encrypts the file. Older backups keep the old password. | re-encrypts |
+| `pwvault reset`                  | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed. | deletes it |
+| `pwvault install`                | Copies the program to its folder and puts it on the PATH (see "The program itself").                  | no             |
+| `pwvault uninstall`              | Takes it off the PATH and deletes the program. The vault stays.                                       | no             |
+| `pwvault help`                   | Shows the usage (also `-h`, `--help`). No master password needed.                                      | no             |
 
 ### Edit flags
 
-| You type      | Effect                                                                                       |
-| ------------- | -------------------------------------------------------------------------------------------- |
-| `-p`          | Prompts for a new password. It is never a command-line argument, so it stays out of shell history. |
-| `-n "text"`   | Replaces the notes.                                                                          |
-| `-t "a b"`    | Replaces all tags.                                                                           |
-| `-t ""`       | Clears all tags.                                                                             |
-| no `-t`       | Tags stay as they are.                                                                       |
+| You type    | Effect                                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| `-p`        | Asks for a new password twice. It is never a command-line argument, so it stays out of shell history. |
+| `-n "text"` | Replaces the notes. `-n ""` clears them.                                                              |
+| `-t "a b"`  | Replaces all tags. `-t ""` clears them.                                                               |
+| no `-t`     | Tags stay as they are.                                                                                |
 
-Flags combine in any order and produce one save with one "updated" time.
+Flags and the code can come in any order, and produce one save with one "updated" time.
 Short flags cannot be joined: write `-p -t`, not `-pt`.
 
 Example:
 
 ```
 $ pwvault edit gmail1 -t "personal email" -n "Main email" -p
-Master password: ********
-New password: ********
-Updated GMAIL1: password, notes, tags
+Master password:
+New password for GMAIL1:
+Repeat password:
+updated GMAIL1: password, notes, tags
 ```
 
 ---
 
 ## 6. When things go wrong
 
-| Situation                     | What happens                                                                                           |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------ |
-| Wrong master password         | Says so, exits with an error, copies nothing.                                                          |
-| No vault yet                  | Tells you to run `pwvault init`.                                                                       |
-| Vault file damaged            | Says `vault unreadable` and leaves the file alone.                                                     |
-| Crash during a save           | Old vault is untouched; the new one is swapped in only once fully written.                             |
-| Bad save or corruption        | Copy the newest file from `backups/` over `vault.age`. A backup opens with the master password you had when it was made. |
-| Lost laptop                   | Backups are on the same disk and will not help. Copy `vault.age` elsewhere now and then. It is encrypted, so a USB stick or OneDrive is fine. |
-| Forgot the master password    | No recovery, by design.                                                                                |
+| Situation                  | What happens                                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Wrong master password      | Says so, exits with an error, copies nothing.                                                         |
+| No vault yet               | Tells you to run `pwvault init`.                                                                      |
+| Vault file damaged         | Says it cannot decrypt it and leaves the file alone.                                                  |
+| Crash during a save        | The old vault is untouched; the new one is swapped in only once fully written.                        |
+| Bad save or corruption     | Copy the newest file from `backups/` over `vault.age`. A backup opens with the master password you had when it was made. |
+| Lost laptop                | Backups are on the same disk and will not help. Copy `vault.age` elsewhere now and then. It is encrypted, so a USB stick or OneDrive is fine. |
+| Forgot the master password | No recovery, by design.                                                                               |
 
 **Tip:** every lookup asks for the master password, which tempts a short one.
 Use a passphrase of 4 or 5 random words instead. It is quick to type and hard to guess if someone gets the file.
-
-**Known limit:** if Windows clipboard history (Win+V) is on, a copied password stays in that history after the timed clear.
 
 ---
 
 ## 7. For the code (reference)
 
-These are the sentinel errors and operations the `vault` package provides. The CLI turns them into the messages above.
+The `vault` package returns these errors; `main` turns them into the messages above.
 
-| Error              | Meaning                              |
-| ------------------ | ------------------------------------ |
-| `ErrNotFound`      | No entry with that code              |
-| `ErrDuplicateCode` | Code already exists (any case)       |
-| `ErrWrongPassword` | Decrypt failed                       |
-| `ErrNoVault`       | `vault.age` does not exist           |
+| Error              | Meaning                                     |
+| ------------------ | ------------------------------------------- |
+| `ErrNotFound`      | No entry matches the code                   |
+| `ErrDuplicateCode` | Code already exists (any case)              |
+| `ErrWrongPassword` | Decrypt failed: wrong master password       |
+| `ErrNoVault`       | `vault.age` does not exist                  |
+| `*AmbiguousError`  | Several entries match; it lists their codes |
 
-| Method                | Returns                                          | Errors                                  |
-| --------------------- | ------------------------------------------------ | --------------------------------------- |
-| `Find(query)`         | Exact code alone, else partial matches           | none (empty list = no match)            |
-| `Add(entry)`          | error                                            | `ErrDuplicateCode`                      |
-| `Update(code, fn)`    | error                                            | `ErrNotFound`, `ErrDuplicateCode`       |
-| `Remove(code)`        | error                                            | `ErrNotFound`                           |
-| `FilterTags(tags)`    | Entries that have all the tags                   | none                                    |
+| Method             | Returns                                | Errors                            |
+| ------------------ | -------------------------------------- | --------------------------------- |
+| `Find(query)`      | Exact code alone, else partial matches | none (empty list = no match)      |
+| `FindOne(query)`   | The one entry `Find` gives             | `ErrNotFound`, `*AmbiguousError`  |
+| `FilterCode(text)` | Entries whose code contains the text   | none                              |
+| `FilterTags(tags)` | Entries that have all the tags         | none                              |
+| `Add(entry)`       | error                                  | `ErrDuplicateCode`                |
+| `Update(code, fn)` | error                                  | `ErrNotFound`, `ErrDuplicateCode` |
+| `Remove(code)`     | error                                  | `ErrNotFound`                     |
 
 `Add` sets `ID`, `CreatedAt` and `UpdatedAt`. `Update` bumps `UpdatedAt`. Callers never set those fields.
+
+The code is in five packages: `main` (commands and messages), `internal/vault` (entries and the encrypted file), `internal/clipboard` (one file per system), `internal/detach` (starts the background clearer) and `internal/install` (`pwvault install`).

@@ -60,7 +60,7 @@ This builds the newest release into `~/go/bin` (on Windows `%USERPROFILE%\go\bin
 ./pwvault install            # Linux: copies it to ~/.local/bin
 ```
 
-Open a new terminal and type `pwvault help`. No admin rights are needed. To update, run `install` from the newer download.
+Open a new terminal and run `pwvault init` to create your vault (`pwvault help` shows all commands). No admin rights are needed. To update, run `install` from the newer download.
 
 Windows may warn that the publisher is unknown, because the program is not signed: choose **More info**, then **Run anyway**.
 
@@ -77,7 +77,7 @@ make build        # format, vet, and compile to bin/pwvault
 make check        # format, vet, and run the tests
 ```
 
-Copy `bin/pwvault` somewhere on your `PATH`, or run it from the repo with `go run . <command>`.
+Then run `./bin/pwvault install` to put it on your `PATH`, or run it from the repo with `go run . <command>`.
 
 ## Getting started
 
@@ -94,7 +94,7 @@ The prompts need a real terminal, so they will not work when the input is piped.
 
 ## Usage
 
-Every command asks for the master password in the terminal. Passwords are never printed.
+Every command that opens the vault asks for the master password in the terminal. Passwords are never printed.
 
 | Command | What it does |
 | --- | --- |
@@ -112,6 +112,7 @@ Every command asks for the master password in the terminal. Passwords are never 
 | `pwvault reset` | Delete the vault and all backups. You must type a confirmation phrase. |
 | `pwvault install` | Copy pwvault to its folder and put it on the PATH. |
 | `pwvault uninstall` | Take pwvault off the PATH and delete it. The vault stays. |
+| `pwvault help` | Show all commands (also `-h`, `--help`). |
 
 About the code you type:
 
@@ -125,10 +126,8 @@ More examples are in [docs/commands.md](docs/commands.md).
 
 ## Docs
 
-- [Plan](docs/plan.md)
-- [Schema and flow](docs/schema-and-flow.md)
-- [Build steps](docs/build-steps.md)
-- [Commands](docs/commands.md)
+- [Schema and flow](docs/schema-and-flow.md): what is stored, and how each command works
+- [Commands](docs/commands.md): developer commands, trying it from source, and releasing
 
 ## Settings
 
@@ -149,5 +148,3 @@ A value of 0 or less, a broken file, or an unknown key is an error, shown before
 ## Status
 
 Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, backups, the background clear, `config.json`, and `install` / `uninstall` all work.
-
-See the build steps for progress.

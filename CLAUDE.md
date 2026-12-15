@@ -4,14 +4,14 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 
 ## Read these first
 
-- `docs/plan.md`: the full plan and decisions. Source of truth.
-- `docs/build-steps.md`: baby-step checklist. Tick a box when a step is done and checked.
-- `docs/schema-and-flow.md`: data schema and user flow in plain language.
-- `docs/release.md`: how releases are built (GoReleaser on a `v*` tag).
+- `README.md`: what pwvault is, install, usage, settings.
+- `docs/schema-and-flow.md`: data schema and how each command works, in plain language. Source of truth for behavior and messages.
+- `docs/commands.md`: developer commands, and how releases are built (GoReleaser on a `v*` tag).
+- Keep these three in step with the code: a change to a command, message or setting updates them in the same step.
 
 ## How to work
 
-- Do one baby step at a time, show the result, wait for the user's "next".
+- Work in small steps: do one, show the result, wait for the user's "next".
 - Explain each new Go idea in a sentence or two (learning project).
 - Do not commit. The user commits.
 - Documentation goes in markdown files in the repo, never artifacts or pages.

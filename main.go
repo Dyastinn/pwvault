@@ -600,20 +600,27 @@ func cmdInstall(args []string) error {
 	if err != nil {
 		return fmt.Errorf("install to %s: %w", dir, err)
 	}
-	fmt.Fprintln(os.Stderr, "installed", target)
-
 	added, err := install.AddToPath(dir)
 	if err != nil {
 		return fmt.Errorf("add %s to the PATH: %w", dir, err)
 	}
+
+	fmt.Fprintf(os.Stderr, "\n  installed      %s\n", target)
+	var next []string
 	switch {
 	case added:
-		fmt.Fprintf(os.Stderr, "added %s to your PATH: open a new terminal and type `pwvault help`\n", dir)
+		fmt.Fprintf(os.Stderr, "  added to PATH  %s\n", dir)
+		next = append(next, "open a new terminal")
 	case !install.OnPath(dir):
-		fmt.Fprintf(os.Stderr, "%s is not on your PATH yet: add it, or open a new terminal if you just did\n", dir)
-	default:
-		fmt.Fprintln(os.Stderr, "type `pwvault help` to start")
+		fmt.Fprintf(os.Stderr, "  not on PATH    %s (add it to run pwvault from anywhere)\n", dir)
 	}
+	next = append(next, "pwvault init    create your vault", "pwvault help    see all commands")
+
+	fmt.Fprintln(os.Stderr, "\n  next:")
+	for i, step := range next {
+		fmt.Fprintf(os.Stderr, "    %d. %s\n", i+1, step)
+	}
+	fmt.Fprintln(os.Stderr)
 	return nil
 }
 
