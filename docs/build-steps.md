@@ -262,6 +262,32 @@ Goal: the prompt returns right away and the clipboard still clears.
 - [x] 7.9 `--clear N` (dropped)
   - Decided: no `--clear N` and no `--login N`. `clear_seconds` and `login_seconds` in `config.json` are enough.
 
+## Step 8: Install by double-click (Windows)
+
+Goal: a Windows user downloads `pwvault.exe`, double-clicks it, and `pwvault` works in any new terminal. No admin rights, no setup.exe.
+
+- [ ] 8.1 The `internal/install` package: copy the program into its folder
+  - Do: `install.Copy(dir)` copies the running program (`os.Executable`) into `dir`, creating the folder, and returns the new path. Write to a temp file, then rename, like the vault save. If a `pwvault.exe` is already there, rename it to `pwvault.exe.old` first: Windows allows renaming a running program but not overwriting it (a background `__clear` may be running). Delete a leftover `.old` when it can. Tests use `t.TempDir()`.
+  - Why: the copy is the same on every system and can be tested in WSL.
+  - Check: the tests pass, and copying twice over the same folder works.
+- [ ] 8.2 PATH text: add and remove a folder
+  - Do: pure functions `addToPath(path, dir)` and `removeFromPath(path, dir)` on the `;`-separated text. Case does not matter, a trailing `\` does not matter, nothing is added twice, and other entries stay as they are. Table-driven tests.
+  - Why: this is the part that is easy to get wrong and can break a user's PATH, so it gets its own tests before it touches the registry.
+  - Check: the test table passes.
+- [ ] 8.3 Read and write the user's PATH on Windows
+  - Do: in `install_windows.go`, read and write `HKEY_CURRENT_USER\Environment\Path` with `golang.org/x/sys/windows/registry` (keep its type, `REG_EXPAND_SZ`), then send `WM_SETTINGCHANGE` with `"Environment"` so new terminals see the change. `install_linux.go` puts the program in `~/.local/bin` and does not touch PATH; `install_other.go` returns not supported.
+  - Why: the user PATH lives in the registry; no admin rights are needed for it.
+  - Check: on Windows, after the change, a new PowerShell window finds `pwvault`.
+- [ ] 8.4 `pwvault install` and `pwvault uninstall`
+  - Do: `install` copies to `%LOCALAPPDATA%\pwvault` (Linux: `~/.local/bin`) and adds it to PATH. `uninstall` removes the PATH entry and the program; it never touches `~/.pwvault` (that is `reset`). A running program cannot delete itself on Windows, so `uninstall` renames it to `.old` and the folder is cleaned up by the next install, or the user deletes it. Both print what they did.
+  - Check: on Windows, `install` then a new terminal finds `pwvault`; `uninstall` then a new terminal does not.
+- [ ] 8.5 Double-click starts the install
+  - Do: on Windows, with no arguments, check whether pwvault has a console of its own (`GetConsoleProcessList` returns 1: started from Explorer, not a terminal). If so, run `install`, print the result, and wait for Enter so the window does not close at once. From a terminal, no arguments still prints `missing command`.
+  - Why: this is what a Windows user expects from a downloaded `.exe`.
+  - Check: double-click the downloaded `pwvault.exe`: it says it is installed and waits. A new terminal finds `pwvault`. Double-click a newer version and it replaces the old one.
+- [ ] 8.6 Docs and release
+  - Do: README Install section: "download `pwvault.exe`, double-click it". Decide whether the release also offers the Windows `.exe` on its own, not only inside the zip. Add `golang.org/x/sys` to the dependency list in CLAUDE.md and the plan, and `internal/install` to the packages. Release `v0.2.0`.
+
 ---
 
 ## Done when (per step)
@@ -276,3 +302,4 @@ Goal: the prompt returns right away and the clipboard still clears.
 | 5 | Ctrl+C empties the clipboard, `rm` deletes an entry, and a deliberately corrupted `vault.age` can be replaced by the latest backup and opened |
 | 6 | `pwvault edit gmail1 -t "personal email" -p` changes only those fields and prints what changed |
 | 7 | The prompt returns instantly and the clipboard empties after the timeout, even if the terminal is closed early |
+| 8 | Double-clicking the downloaded `pwvault.exe` installs it, and `pwvault` works in a new terminal |

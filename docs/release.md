@@ -157,7 +157,7 @@ Everything is built into `dist/` first, then uploaded.
   - Check: the file is in `.github/workflows/release.yml` (the folder name starts
     with a dot).
 
-- [ ] 5. Commit and push
+- [x] 5. Commit and push
   - Do: commit `.gitignore`, `.goreleaser.yaml` and `.github/workflows/release.yml`,
     then push.
   - Why: GitHub can only run the workflow once it is on GitHub.

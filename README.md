@@ -10,6 +10,7 @@ No security expert has reviewed the code for flaws, and I am the only person who
 
 - [How it works](#how-it-works)
 - [Supported systems](#supported-systems)
+- [Install](#install)
 - [Build](#build)
 - [Getting started](#getting-started)
 - [Usage](#usage)
@@ -37,9 +38,41 @@ On Linux, copied passwords are not marked as secret, and this has not been teste
 
 On Windows the vault is `%USERPROFILE%\.pwvault\vault.age`. Inside WSL it is the Linux one, `~/.pwvault/vault.age`. They are separate files.
 
+## Install
+
+Download the archive for your system from the [Releases](https://github.com/Dyastinn/pwvault/releases) page. Most PCs need `amd64`; use `arm64` only on ARM machines.
+
+**Windows** (PowerShell, in the folder you downloaded to; no admin needed):
+
+```powershell
+$dir = "$env:LOCALAPPDATA\pwvault"
+Expand-Archive .\pwvault_*_windows_amd64.zip -DestinationPath $dir -Force
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$dir", "User")
+```
+
+Open a new terminal and run `pwvault help`. Windows may warn that the publisher is unknown, because the program is not signed: choose **More info**, then **Run anyway**. Run the `Path` line only once; to update, just unpack the new zip over the old one.
+
+**Linux** (in the folder you downloaded to):
+
+```bash
+tar -xzf pwvault_*_linux_amd64.tar.gz pwvault
+mkdir -p ~/.local/bin && mv pwvault ~/.local/bin/
+sudo dnf install wl-clipboard    # Fedora; or xclip / xsel on X11
+```
+
+`~/.local/bin` is on the `PATH` on Fedora. Run `pwvault help` to check.
+
+**With Go** (any system, if you already have Go):
+
+```
+go install github.com/Dyastinn/pwvault@latest
+```
+
+This builds the newest release into `~/go/bin` (on Windows `%USERPROFILE%\go\bin`). Make sure that folder is on your `PATH`; on Linux you still need a clipboard program.
+
 ## Build
 
-You need Go, and on Linux one of the clipboard programs above.
+To build it yourself instead, you need Go, and on Linux one of the clipboard programs above.
 
 ```
 make build        # format, vet, and compile to bin/pwvault
@@ -116,5 +149,7 @@ A value of 0 or less, a broken file, or an unknown key is an error, shown before
 ## Status
 
 Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, backups, the background clear and `config.json` all work.
+
+Next: Step 8, install by double-click on Windows (`pwvault install`, `pwvault uninstall`). Until then, use the steps in [Install](#install).
 
 See the build steps for progress.

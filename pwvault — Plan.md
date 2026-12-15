@@ -21,15 +21,15 @@ This is also a Go learning project: the vault format and crypto come from `age`,
 
 ## Platform and storage
 
-Go CLI, WSL only; the vault is one `age`-encrypted JSON file, decrypted in memory only.
+Go CLI for Linux (including WSL) and Windows; the vault is one `age`-encrypted JSON file, decrypted in memory only.
 
 | Item | Decision |
 | --- | --- |
-| Runtime | WSL (Fedora), invoked as `pwvault` (Tab-completes from `pwv`) |
+| Runtime | Linux (Fedora, also WSL) and native Windows, invoked as `pwvault` (Tab-completes from `pwv`) |
 | Encryption | `filippo.io/age`, passphrase mode (scrypt key derivation built in) |
 | Unlock | Master password on every call, hidden input via `golang.org/x/term` |
-| Clipboard write | `powershell.exe` script, marked to stay out of clipboard history and cloud sync |
-| Clipboard read | `powershell.exe Get-Clipboard` (only for the clear check) |
+| Clipboard | Windows: `user32.dll`; WSL: a `powershell.exe` script; Linux: `wl-copy` / `xclip` / `xsel`. Windows copies stay out of clipboard history and cloud sync |
+| Install | Double-click `pwvault.exe` (or `pwvault install`): copies to `%LOCALAPPDATA%\pwvault` and adds it to the user PATH; Linux: `~/.local/bin`. Also `go install` |
 | CLI parsing | Stdlib `flag`, with the code argument pulled out first so flags can come after it |
 
 **Files**
@@ -46,7 +46,7 @@ Note: Go's stdlib `flag` stops at the first non-flag argument, so `pwvault edit 
 
 ## Idiomatic Go
 
-The code follows standard Go style: `gofmt`, four packages (CLI in `main`, core in `internal/vault`, clipboard in `internal/clipboard`, background start in `internal/detach`), explicit errors, stdlib first.
+The code follows standard Go style: `gofmt`, five packages (CLI in `main`, core in `internal/vault`, clipboard in `internal/clipboard`, background start in `internal/detach`, install in `internal/install`), explicit errors, stdlib first.
 
 ### Project layout
 
@@ -73,9 +73,14 @@ pwvault/
     detach_linux.go          in its own session (setsid)
     detach_windows.go        with no console (DETACHED_PROCESS)
     detach_other.go          macOS and others: never used
+  internal/install/          (Step 8)
+    install.go               Copy the program into its folder; add or remove a folder in PATH text
+    install_windows.go       %LOCALAPPDATA%\pwvault, user PATH in the registry, double-click check
+    install_linux.go         ~/.local/bin, PATH left alone
+    install_other.go         macOS and others: not supported
 ```
 
-- Four packages: `main` for the CLI, `internal/vault` for the core, `internal/clipboard` for the per-system clipboard code, `internal/detach` for starting the background clearer. Files are cheap; packages are API boundaries, so only add one when the boundary pays for itself.
+- Five packages: `main` for the CLI, `internal/vault` for the core, `internal/clipboard` for the per-system clipboard code, `internal/detach` for starting the background clearer, `internal/install` for installing the program. Files are cheap; packages are API boundaries, so only add one when the boundary pays for itself.
 - `vault` is separate because it must be correct and testable without a terminal: it never prints, prompts or exits.
 - Split `config` into its own package only if it grows; moving it out later is quick.
 - No `utils` or `common` package; a helper lives in the file that uses it.
@@ -90,7 +95,7 @@ pwvault/
 | Doc comments | Every exported identifier has a comment starting with its name |
 | Control flow | Guard clauses and early returns; keep the happy path unindented |
 | Globals | None mutable; pass dependencies as parameters or struct fields |
-| Dependencies | `filippo.io/age`, `golang.org/x/term`, `github.com/google/uuid`; everything else stdlib |
+| Dependencies | `filippo.io/age`, `golang.org/x/term`, `github.com/google/uuid`, `golang.org/x/sys` (Windows registry); everything else stdlib |
 | Go version | Current stable release, pinned in `go.mod` |
 
 ### Errors
@@ -189,7 +194,7 @@ Renaming a struct field later breaks old vaults and backups; add a `json` tag wi
 
 ## Commands and user journey
 
-Eight commands; `pwvault <code>` is the daily one. Every command asks for the master password.
+Ten commands; `pwvault <code>` is the daily one. Every command that opens the vault asks for the master password.
 
 | Command | Does |
 | --- | --- |
@@ -202,6 +207,8 @@ Eight commands; `pwvault <code>` is the daily one. Every command asks for the ma
 | `pwvault edit <x> [-p] [-n ".."] [-t ".."]` | Edit fields; no flags = full interactive |
 | `pwvault rm <x>` | Delete after `[y/N]` confirm |
 | `pwvault passwd` | Change master password |
+| `pwvault install` | Copy the program to its folder and add it to PATH; double-clicking `pwvault.exe` does the same (Step 8) |
+| `pwvault uninstall` | Remove it from PATH and its folder; the vault stays (Step 8) |
 
 **Lookup order for `<x>`:** exact code, then partial match on code, then, if several match, a list of them and the user types the full code.
 
@@ -356,14 +363,15 @@ Failures exit non-zero and never print or half-write secrets.
 
 ## Build order
 
-Six steps, each usable on its own; start with the encrypted vault.
+Seven steps, each usable on its own; start with the encrypted vault. `docs/build-steps.md` splits them further and numbers them from 0.
 
-- [ ] **1. Vault core**
-- [ ] **2. Basic commands**
-- [ ] **3. Get**
-- [ ] **4. Safe to use**
-- [ ] **5. Edit flow**
-- [ ] **6. Detached clear**
+- [x] **1. Vault core**
+- [x] **2. Basic commands**
+- [x] **3. Get**
+- [x] **4. Safe to use**
+- [x] **5. Edit flow**
+- [x] **6. Detached clear**
+- [ ] **7. Install by double-click**
 
 ### 1. Vault core
 
@@ -420,6 +428,16 @@ Six steps, each usable on its own; start with the encrypted vault.
 - `config.go`: load `config.json`, fall back to the defaults.
 - **Tests:** config defaults and override; clearer logic with fake clipboard (matches: clears, changed: leaves it).
 - **Done when:** the prompt returns instantly, the clipboard empties after the timeout, and closing the terminal early still clears it.
+
+### 7. Install by double-click
+
+- `internal/install`: copy the running program (`os.Executable`) into its folder. On Windows a running `.exe` can be renamed but not overwritten, so an existing one is renamed to `.old` first.
+- Pure functions add or remove a folder in the `;`-separated PATH text: case-insensitive, no duplicates, other entries untouched.
+- Windows: the user PATH is `HKEY_CURRENT_USER\Environment\Path`, read and written with `golang.org/x/sys/windows/registry`, then `WM_SETTINGCHANGE` tells Windows about it. No admin rights.
+- `pwvault install` / `pwvault uninstall`. Uninstall never touches `~/.pwvault`; a running program cannot delete itself, so it renames itself to `.old`.
+- Double-click: with no arguments and a console of its own (`GetConsoleProcessList` returns 1), pwvault installs itself and waits for Enter.
+- **Tests:** copy into a temp dir (twice), PATH add/remove table.
+- **Done when:** double-clicking the downloaded `pwvault.exe` installs it, and `pwvault` works in a new terminal.
 
 **Deferred**
 

@@ -87,6 +87,8 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 | `~/.pwvault/config.json`      | Settings: `clear_seconds`, `login_seconds`, `max_backups` | no (no secrets) |
 | `~/.pwvault/backups/`         | Last 10 copies of `vault.age` (`max_backups`)  | yes       |
 
+The program itself is installed apart from the data (Step 8): `%LOCALAPPDATA%\pwvault\pwvault.exe` on Windows, `~/.local/bin/pwvault` on Linux. Uninstalling removes only the program.
+
 ---
 
 ## 2. Rules

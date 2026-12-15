@@ -46,3 +46,5 @@ go run . reset                        # delete the vault AND all backups (asks y
 ```
 
 Put quoted text after `-c` and `-t`. Passwords are never printed.
+
+Coming in Step 8: `pwvault install` and `pwvault uninstall`, and double-clicking `pwvault.exe` on Windows.
