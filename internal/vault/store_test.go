@@ -15,6 +15,9 @@ import (
 // testPassword is a fake password used only by tests.
 const testPassword = "fake-test-password"
 
+// testKeep is how many backups the tests keep.
+const testKeep = 10
+
 // TestSaveLoadRoundTrip checks that loading returns exactly what was saved.
 func TestSaveLoadRoundTrip(t *testing.T) {
 	// t.TempDir makes a folder that is deleted after the test.
@@ -36,7 +39,7 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 		},
 	}}
 
-	if err := Save(path, testPassword, want); err != nil {
+	if err := Save(path, testPassword, want, testKeep); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -85,7 +88,7 @@ func TestSaveIsEncrypted(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault-test.age")
 	entries := Vault{Entries: []Entry{{Code: "GMAIL1", Password: "not-a-real-password"}}}
 
-	if err := Save(path, testPassword, entries); err != nil {
+	if err := Save(path, testPassword, entries, testKeep); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -104,7 +107,7 @@ func TestSaveIsEncrypted(t *testing.T) {
 // TestLoadWrongPassword checks that the wrong password gives ErrWrongPassword.
 func TestLoadWrongPassword(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault-test.age")
-	if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: "GMAIL1"}}}); err != nil {
+	if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: "GMAIL1"}}}, testKeep); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
 
@@ -121,7 +124,7 @@ func TestSaveLeavesNoTempFile(t *testing.T) {
 	path := filepath.Join(dir, "vault.age")
 
 	for _, code := range []string{"GMAIL1", "FB1"} {
-		if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: code}}}); err != nil {
+		if err := Save(path, testPassword, Vault{Entries: []Entry{{Code: code}}}, testKeep); err != nil {
 			t.Fatalf("Save %s: %v", code, err)
 		}
 	}
@@ -160,7 +163,7 @@ func TestSavePermissions(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "newfolder") // does not exist yet
 	path := filepath.Join(dir, "vault.age")
 
-	if err := Save(path, testPassword, Vault{}); err != nil {
+	if err := Save(path, testPassword, Vault{}, testKeep); err != nil {
 		t.Fatalf("Save: %v", err)
 	}
 
@@ -177,7 +180,7 @@ func TestSavePermissions(t *testing.T) {
 
 func TestDelete(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "vault.age")
-	if err := Save(path, testPassword, Vault{}); err != nil {
+	if err := Save(path, testPassword, Vault{}, testKeep); err != nil {
 		t.Fatalf("setup: %v", err)
 	}
 	backup := filepath.Join(BackupDir(path), "old.age")
@@ -235,14 +238,14 @@ func TestSaveBacksUpOldVault(t *testing.T) {
 	first := Vault{Entries: []Entry{{Code: "GMAIL1"}}}
 	second := Vault{Entries: []Entry{{Code: "GMAIL1"}, {Code: "FB1"}}}
 
-	if err := Save(path, testPassword, first); err != nil {
+	if err := Save(path, testPassword, first, testKeep); err != nil {
 		t.Fatalf("first Save: %v", err)
 	}
 	if _, err := os.Stat(BackupDir(path)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("first save made a backup folder, want none (err = %v)", err)
 	}
 
-	if err := Save(path, testPassword, second); err != nil {
+	if err := Save(path, testPassword, second, testKeep); err != nil {
 		t.Fatalf("second Save: %v", err)
 	}
 	files, err := os.ReadDir(BackupDir(path))
@@ -281,7 +284,7 @@ func TestBackupsKeepOnlyTheNewest(t *testing.T) {
 
 	// Save 12 times, each with its own password and its own entry.
 	for n := 1; n <= 12; n++ {
-		if err := Save(path, password(n), Vault{Entries: []Entry{{Code: code(n)}}}); err != nil {
+		if err := Save(path, password(n), Vault{Entries: []Entry{{Code: code(n)}}}, testKeep); err != nil {
 			t.Fatalf("Save %d: %v", n, err)
 		}
 	}
@@ -291,8 +294,8 @@ func TestBackupsKeepOnlyTheNewest(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read backups: %v", err)
 	}
-	if len(files) != maxBackups {
-		t.Fatalf("got %d backups, want %d", len(files), maxBackups)
+	if len(files) != testKeep {
+		t.Fatalf("got %d backups, want %d", len(files), testKeep)
 	}
 	for i, f := range files {
 		n := i + 2

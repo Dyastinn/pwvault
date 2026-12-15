@@ -14,8 +14,8 @@ import (
 	"filippo.io/age"
 )
 
-// Save encodes v as JSON, encrypts it with password, and writes it to path.
-func Save(path, password string, v Vault) error {
+// Save encodes v as JSON, encrypts it with password, and writes it to path, keeping the newest keepBackups backups.
+func Save(path, password string, v Vault, keepBackups int) error {
 	data, err := json.Marshal(v)
 	if err != nil {
 		return fmt.Errorf("encode vault: %w", err)
@@ -26,7 +26,7 @@ func Save(path, password string, v Vault) error {
 		return fmt.Errorf("encrypt vault: %w", err)
 	}
 
-	if err := backup(path); err != nil {
+	if err := backup(path, keepBackups); err != nil {
 		return fmt.Errorf("back up %s: %w", path, err)
 	}
 	if err := writeAtomic(path, encrypted); err != nil {
@@ -35,8 +35,8 @@ func Save(path, password string, v Vault) error {
 	return nil
 }
 
-// backup copies the vault at path, if there is one, into the backups folder.
-func backup(path string) error {
+// backup copies the vault at path, if there is one, into the backups folder, keeping the newest keep.
+func backup(path string, keep int) error {
 	old, err := os.ReadFile(path)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -50,14 +50,11 @@ func backup(path string) error {
 	if err := writeAtomic(filepath.Join(dir, name), old); err != nil {
 		return err
 	}
-	return pruneBackups(dir)
+	return pruneBackups(dir, keep)
 }
 
-// maxBackups is how many backups are kept; older ones are deleted.
-const maxBackups = 10
-
-// pruneBackups deletes the oldest vault-*.age files in dir until maxBackups are left.
-func pruneBackups(dir string) error {
+// pruneBackups deletes the oldest vault-*.age files in dir until keep are left.
+func pruneBackups(dir string, keep int) error {
 	files, err := os.ReadDir(dir) // sorted by name, so oldest first
 	if err != nil {
 		return err
@@ -68,7 +65,7 @@ func pruneBackups(dir string) error {
 			names = append(names, f.Name())
 		}
 	}
-	for _, name := range names[:max(0, len(names)-maxBackups)] {
+	for _, name := range names[:max(0, len(names)-keep)] {
 		if err := os.Remove(filepath.Join(dir, name)); err != nil {
 			return err
 		}

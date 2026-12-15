@@ -32,6 +32,7 @@ func main() {
 const usage = `usage: pwvault <command>
 
   pwvault <code> [-l]             password will be copied to the clipboard for 30 seconds
+                                  (change it with clear_seconds in ~/.pwvault/config.json; see README)
                                   -l (--login): copy the username first, Enter copies the password
   pwvault init                    create a new vault
   pwvault add                     add an entry
@@ -100,7 +101,7 @@ func cmdRm(args []string) error {
 	if err := s.vault.Remove(e.Code); err != nil {
 		return err
 	}
-	if err := vault.Save(s.path, s.master, s.vault); err != nil {
+	if err := vault.Save(s.path, s.master, s.vault, s.cfg.MaxBackups); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "deleted %s\n", e.Code)
@@ -191,7 +192,7 @@ func cmdEdit(args []string) error {
 	if err := s.vault.Update(before.Code, func(e *vault.Entry) { *e = after }); err != nil {
 		return err
 	}
-	if err := vault.Save(s.path, s.master, s.vault); err != nil {
+	if err := vault.Save(s.path, s.master, s.vault, s.cfg.MaxBackups); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "updated %s: %s\n", after.Code, strings.Join(changed, ", "))
@@ -232,12 +233,6 @@ func changedFields(before, after vault.Entry) []string {
 	return changed
 }
 
-// clearAfter is how long the password stays on the clipboard.
-const clearAfter = 30 * time.Second
-
-// loginWait is how long `-l` waits for Enter before it clears the username.
-const loginWait = 3 * time.Minute
-
 // cmdGet handles "pwvault <code> [-l]": it copies the password and leaves the clear to a background clearer.
 func cmdGet(args []string) error {
 	fs := flag.NewFlagSet("get", flag.ContinueOnError)
@@ -268,6 +263,7 @@ func cmdGet(args []string) error {
 	if err != nil {
 		return err
 	}
+	clearAfter, loginWait := s.cfg.clearAfter(), s.cfg.loginWait()
 
 	// Ctrl+C or a closed terminal cancels ctx, so a wait here (Enter for -l, or the fallback clear) ends early and still clears.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
@@ -375,11 +371,16 @@ type session struct {
 	path   string
 	master string
 	vault  vault.Vault
+	cfg    config
 }
 
-// openVault checks the vault exists, then asks for the master password and loads it.
+// openVault loads config.json, checks the vault exists, then asks for the master password and loads it.
 func openVault() (*session, error) {
 	path, err := vault.DefaultPath()
+	if err != nil {
+		return nil, err
+	}
+	cfg, err := loadConfig(configPath(path)) // before the prompt, so a bad file fails fast
 	if err != nil {
 		return nil, err
 	}
@@ -398,12 +399,16 @@ func openVault() (*session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &session{path: path, master: master, vault: v}, nil
+	return &session{path: path, master: master, vault: v, cfg: cfg}, nil
 }
 
 // cmdInit creates a new, empty vault unless one already exists.
 func cmdInit() error {
 	path, err := vault.DefaultPath()
+	if err != nil {
+		return err
+	}
+	cfg, err := loadConfig(configPath(path))
 	if err != nil {
 		return err
 	}
@@ -419,7 +424,7 @@ func cmdInit() error {
 	if err != nil {
 		return err
 	}
-	if err := vault.Save(path, password, vault.Vault{}); err != nil {
+	if err := vault.Save(path, password, vault.Vault{}, cfg.MaxBackups); err != nil {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "vault created at", path)
@@ -454,7 +459,7 @@ func cmdAdd() error {
 		}
 	}
 
-	if err := vault.Save(s.path, s.master, s.vault); err != nil {
+	if err := vault.Save(s.path, s.master, s.vault, s.cfg.MaxBackups); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "added %s [%s]\n", e.Code, strings.Join(e.Tags, ", "))
@@ -511,7 +516,7 @@ func cmdPasswd(args []string) error {
 	if password == s.master {
 		return errors.New("new password is the same as the current one")
 	}
-	if err := vault.Save(s.path, password, s.vault); err != nil {
+	if err := vault.Save(s.path, password, s.vault, s.cfg.MaxBackups); err != nil {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "master password changed")
