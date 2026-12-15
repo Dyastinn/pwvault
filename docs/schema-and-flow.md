@@ -104,7 +104,12 @@ Installed apart from the data, by `go install` or `pwvault install`:
 - Windows: `%LOCALAPPDATA%\Programs\pwvault\pwvault.exe`, added to your user PATH.
 - Linux: `~/.local/bin/pwvault`.
 
-`pwvault uninstall` removes only the program, never `~/.pwvault`.
+`pwvault uninstall` asks both questions first, so stopping halfway changes nothing:
+
+1. `uninstall pwvault from <folder>? [y/N]:`. Anything but `y` stops with `uninstall cancelled`.
+2. Only if a vault exists: `also delete your vault and all its backups in ~/.pwvault? [y/N]:`. No typed phrase here: you already said yes twice.
+
+Then it takes the folder off the PATH and deletes the program. With `y` to the vault it prints `deleted your vault and its backups from ...`; otherwise `your vault was not touched: ...`.
 
 ---
 
@@ -236,7 +241,7 @@ An entry with no username gives `GMAIL1 has no username`.
 | `pwvault passwd`                 | Asks for the current master password, then the new one twice, then re-encrypts the file. Older backups keep the old password. | re-encrypts |
 | `pwvault reset`                  | Shows the vault and backups it will delete, asks you to type `I CONFIRM TO DELETE THE VAULT`. No master password needed. | deletes it |
 | `pwvault install`                | Copies the program to its folder and puts it on the PATH (see "The program itself").                  | no             |
-| `pwvault uninstall`              | Takes it off the PATH and deletes the program. The vault stays.                                       | no             |
+| `pwvault uninstall`              | Asks to confirm and whether to delete the vault, then takes it off the PATH and deletes the program (see "The program itself"). | only if you say y |
 | `pwvault help`                   | Shows the usage (also `-h`, `--help`). No master password needed.                                      | no             |
 
 ### Edit flags

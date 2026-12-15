@@ -36,21 +36,23 @@ func main() {
 // usage is the help text, printed to stdout so `pwvault help | less` works.
 const usage = `usage: pwvault <command>
 
-  pwvault <code> [-l]             password will be copied to the clipboard for 30 seconds
-                                  (change it with clear_seconds in ~/.pwvault/config.json; see README)
-                                  -l (--login): copy the username first, Enter copies the password
-  pwvault init                    create a new vault
-  pwvault add                     add an entry
-  pwvault import <file.json>      add every entry in a JSON file (all or none)
-  pwvault ls [-c text] [-t tags]  list entries  (passwords not included)
-  pwvault rm <code>               delete an entry
+  pwvault <code> [-l]             copy a password to the clipboard (cleared after 30 seconds)
+                                  adjust the timeout with clear_seconds in ~/.pwvault/config.json
+                                  -l (--login): copy the username first, then press Enter to copy the password
+
+  pwvault init                    set up a new password vault
+  pwvault add                     save a new entry
+  pwvault import <file.json>      import entries from a JSON file (all or nothing)
+  pwvault ls [-c text] [-t tags]  browse your saved entries (passwords are never displayed)
+  pwvault rm <code>               remove an entry
   pwvault edit <code> [-p password] [-n notes] [-t tags]
-                                  change the password, notes or tags
-  pwvault passwd                  change the master password
-  pwvault reset                   delete all the data including backups
-  pwvault install                 copy pwvault to its folder and put it on the PATH
-  pwvault uninstall               take pwvault off the PATH; the vault stays
-  pwvault help                    shows help (also -h, --help)
+                                  update an entry's password, notes, or tags
+  pwvault passwd                  change your master password
+  pwvault reset                   permanently delete all vault data, including backups
+  pwvault install                 install pwvault and add it to your PATH
+  pwvault uninstall               uninstall pwvault (you'll be asked before proceeding;
+                                  you can also choose to delete your vault)
+  pwvault help                    show this help message (-h and --help also work)
 `
 
 // run returns errors instead of exiting; only main picks the exit code.
@@ -630,7 +632,7 @@ func cmdInstall(args []string) error {
 	return nil
 }
 
-// cmdUninstall takes the install folder off the PATH and deletes the program; the vault is never touched.
+// cmdUninstall asks to confirm, optionally the vault too, then takes the install folder off the PATH and deletes the program.
 func cmdUninstall(args []string) error {
 	if len(args) != 0 {
 		return errors.New("usage: pwvault uninstall")
@@ -639,6 +641,32 @@ func cmdUninstall(args []string) error {
 	if err != nil {
 		return err
 	}
+	vaultPath, err := vault.DefaultPath()
+	if err != nil {
+		return err
+	}
+	hasVault, err := vault.Exists(vaultPath)
+	if err != nil {
+		return err
+	}
+
+	// Ask everything first, so stopping halfway changes nothing.
+	in := bufio.NewReader(os.Stdin)
+	yes, err := promptYesNo(in, fmt.Sprintf("uninstall pwvault from %s? [y/N]: ", dir))
+	if err != nil {
+		return err
+	}
+	if !yes {
+		return errors.New("uninstall cancelled")
+	}
+	deleteVault := false
+	if hasVault {
+		deleteVault, err = promptYesNo(in, fmt.Sprintf("also delete your vault and all its backups in %s? [y/N]: ", filepath.Dir(vaultPath)))
+		if err != nil {
+			return err
+		}
+	}
+
 	removed, err := install.RemoveFromPath(dir)
 	if err != nil {
 		return fmt.Errorf("remove %s from the PATH: %w", dir, err)
@@ -655,15 +683,21 @@ func cmdUninstall(args []string) error {
 	} else {
 		fmt.Fprintln(os.Stderr, "deleted pwvault from", dir)
 	}
-	vaultPath, err := vault.DefaultPath()
-	if err == nil {
-		fmt.Fprintln(os.Stderr, "your vault was not touched:", filepath.Dir(vaultPath), "(`pwvault reset` deletes it)")
+
+	switch {
+	case deleteVault:
+		if err := vault.Delete(vaultPath); err != nil {
+			return err
+		}
+		fmt.Fprintln(os.Stderr, "vault and its backup has been deleted", filepath.Dir(vaultPath))
+	case hasVault:
+		fmt.Fprintln(os.Stderr, "vault was not deleted:", filepath.Dir(vaultPath), "(`pwvault reset` deletes it)")
 	}
 	return nil
 }
 
 // importFormat is shown when an import file is wrong, so the user sees what it should look like.
-const importFormat = `the file must look like this (every key in every entry; "" or [] when empty):
+const importFormat = `the json file must look like this (every key in every entry; "" or [] when empty):
 
   [
     {"Code": "GMAIL1", "Username": "jane", "Password": "...", "Notes": "Main email", "Tags": ["personal", "email"]},

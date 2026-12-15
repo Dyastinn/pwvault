@@ -66,7 +66,7 @@ Windows may warn that the publisher is unknown, because the program is not signe
 
 **Linux** also needs a clipboard program: `sudo dnf install wl-clipboard` on Fedora, or `xclip` / `xsel` on X11.
 
-**Uninstall:** `pwvault uninstall` takes it off the PATH and deletes the program (for a `go install` copy, delete it from `~/go/bin`). Your vault in `~/.pwvault` stays; `pwvault reset` deletes that.
+**Uninstall:** `pwvault uninstall` asks `uninstall pwvault from ...? [y/N]`, then, if you have a vault in `~/.pwvault`, whether to delete it and its backups too (`y` deletes it, anything else keeps it). Then it takes pwvault off the PATH and deletes the program. For a `go install` copy, delete it from `~/go/bin` yourself.
 
 ## Build
 
@@ -112,7 +112,7 @@ Every command that opens the vault asks for the master password in the terminal.
 | `pwvault passwd` | Change the master password. Older backups keep the old one. |
 | `pwvault reset` | Delete the vault and all backups. You must type a confirmation phrase. |
 | `pwvault install` | Copy pwvault to its folder and put it on the PATH. |
-| `pwvault uninstall` | Take pwvault off the PATH and delete it. The vault stays. |
+| `pwvault uninstall` | Ask to confirm, and whether to delete the vault too, then take pwvault off the PATH and delete it. |
 | `pwvault help` | Show all commands (also `-h`, `--help`). |
 
 About the code you type:
