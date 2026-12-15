@@ -37,16 +37,16 @@ Go CLI, WSL only; the vault is one `age`-encrypted JSON file, decrypted in memor
 ```
 ~/.pwvault/
   vault.age          encrypted entries
-  config.json        {"clear_seconds": 30}
+  config.json        {"clear_seconds": 30, "login_seconds": 180, "max_backups": 10}
   backups/
-    vault-2026-12-01T10-12-00.age   last 10 kept
+    vault-2026-12-01T10-12-00.age   last 10 kept (max_backups)
 ```
 
 Note: Go's stdlib `flag` stops at the first non-flag argument, so `pwvault edit sap11 -p` needs the code removed before parsing (about 10 lines).
 
 ## Idiomatic Go
 
-The code follows standard Go style: `gofmt`, two packages (CLI in `main`, core in `internal/vault`), explicit errors, stdlib first.
+The code follows standard Go style: `gofmt`, four packages (CLI in `main`, core in `internal/vault`, clipboard in `internal/clipboard`, background start in `internal/detach`), explicit errors, stdlib first.
 
 ### Project layout
 
@@ -64,15 +64,20 @@ pwvault/
     store.go                 Load / Save (age encrypt, atomic write, backups)
     vault_test.go
   internal/clipboard/
-    clipboard.go             Clipboard interface, WaitAndClear
+    clipboard.go             Clipboard interface, WaitAndClear, ClearIfUnchanged
     clipboard_linux.go       New: wl-copy, xclip, xsel, or PowerShell inside WSL
     clipboard_windows.go     New: native user32.dll calls
     clipboard_other.go       New: macOS and others, not supported
+  internal/detach/
+    detach.go                Start: run a program in the background, input on its stdin
+    detach_linux.go          in its own session (setsid)
+    detach_windows.go        with no console (DETACHED_PROCESS)
+    detach_other.go          macOS and others: never used
 ```
 
-- Three packages: `main` for the CLI, `internal/vault` for the core, `internal/clipboard` for the per-system clipboard code. Files are cheap; packages are API boundaries, so only add one when the boundary pays for itself.
+- Four packages: `main` for the CLI, `internal/vault` for the core, `internal/clipboard` for the per-system clipboard code, `internal/detach` for starting the background clearer. Files are cheap; packages are API boundaries, so only add one when the boundary pays for itself.
 - `vault` is separate because it must be correct and testable without a terminal: it never prints, prompts or exits.
-- Split `clipboard` or `config` into their own packages only if they grow; moving them out later is quick.
+- Split `config` into its own package only if it grows; moving it out later is quick.
 - No `utils` or `common` package; a helper lives in the file that uses it.
 
 ### Style and tooling
@@ -108,7 +113,7 @@ var (
 
 ### Interfaces and testing
 
-- Define interfaces where they are consumed, and keep them small:
+- Define interfaces where they are consumed, and keep them small. `Clipboard` lives in `internal/clipboard` because `WaitAndClear` uses it:
 
 ```go
 // Clipboard copies and reads text on the system clipboard.
@@ -191,8 +196,7 @@ Eight commands; `pwvault <code>` is the daily one. Every command asks for the ma
 | `pwvault init` | Create the vault; refuses if one exists |
 | `pwvault reset` | Delete the vault and all backups after typing `I CONFIRM TO DELETE THE VAULT`; no password needed |
 | `pwvault <x>` | Copy password; shows username |
-| `pwvault <x> -u` | Copy username, wait for Enter, copy password |
-| `pwvault <x> --clear N` | Override clear timeout for this call |
+| `pwvault <x> -l` | Copy username, wait for Enter, copy password |
 | `pwvault add` | Add an entry (interactive) |
 | `pwvault ls [-t "tags"]` | List entries, optional AND tag filter |
 | `pwvault edit <x> [-p] [-n ".."] [-t ".."]` | Edit fields; no flags = full interactive |
@@ -319,10 +323,10 @@ This flow does not depend on Windows clipboard history, and the timed clear real
 
 **Timeout**
 
-- Default from `~/.pwvault/config.json`: `{"clear_seconds": 30}`.
-- Per call: `--clear N`.
+- Default from `~/.pwvault/config.json`: `{"clear_seconds": 30}`. The same file sets `login_seconds` (180, the `-l` wait) and `max_backups` (10). A missing key keeps its default.
+- No per-call flags (`--clear N`, `--login N`): the config file is enough.
 
-**Known limit:** if Windows clipboard history (Win+V) is on, a copy of the password stays there after the clear. Accepted.
+**Windows clipboard history:** copies are marked so Win+V history and cloud sync skip them (step 7.2).
 
 ## Safety, failures and backups
 
@@ -339,7 +343,7 @@ Failures exit non-zero and never print or half-write secrets.
 
 **Backups**
 
-- Before every save, copy `vault.age` to `~/.pwvault/backups/vault-<timestamp>.age`; keep the last 10.
+- Before every save, copy `vault.age` to `~/.pwvault/backups/vault-<timestamp>.age`; keep the last 10, or `max_backups` from `config.json`.
 - Restore is manual: copy a backup over `vault.age`.
 - Each backup opens with the master password that was active when it was made.
 - Backups sit on the same disk: they cover a bad save or corruption, not a lost laptop. Copy `vault.age` off the machine now and then (it is encrypted, so USB or OneDrive is fine).
@@ -383,7 +387,7 @@ Six steps, each usable on its own; start with the encrypted vault.
 
 - `Find` with lookup order: exact code, then partial match on code.
 - List the matches and stop on several; `no entry matches` on none.
-- `clipboard` file: `Copy` pipes to `clip.exe` via `exec.Command` and stdin, no trailing newline.
+- `internal/clipboard`: `Copy` puts the text on the clipboard with no trailing newline (later steps replaced the first `clip.exe` version).
 - First version clears in the foreground (sleep, then clear) to prove the flow.
 - **Tests:** table-driven `Find` (exact beats partial, case-insensitive, no match); fake clipboard records what was copied.
 - **Done when:** `pwvault sap11` and a paste into SAP logon work end to end.
@@ -408,12 +412,12 @@ Six steps, each usable on its own; start with the encrypted vault.
 
 ### 6. Detached clear
 
-- `pwvault` re-executes itself with a hidden subcommand (`pwvault __clear`) using `exec.Command(os.Args[0], ...)`, `SysProcAttr{Setsid: true}`, then exits.
+- `pwvault` re-executes itself with a hidden subcommand (`pwvault __clear`) using `exec.Command` on `os.Executable()`, `SysProcAttr{Setsid: true}`, writes the password to its stdin, then exits. If it cannot start, `pwvault` clears in the foreground instead.
 - The clearer gets the password over stdin, never as an argument, so it never shows in `ps`.
 - `Read` from the clipboard (clip tool per platform); clear only if it still matches.
 - Windows/WSL: copy with a PowerShell script that marks the text as excluded from clipboard history and cloud sync; clear with `Clipboard.Clear()`.
 - Native Windows `.exe`: call `user32.dll` directly (`clipboard_windows.go`), no PowerShell; detach the clearer with `DETACHED_PROCESS` instead of `setsid`.
-- `config.go`: load `config.json`, fall back to 30s, `--clear N` overrides.
+- `config.go`: load `config.json`, fall back to the defaults.
 - **Tests:** config defaults and override; clearer logic with fake clipboard (matches: clears, changed: leaves it).
 - **Done when:** the prompt returns instantly, the clipboard empties after the timeout, and closing the terminal early still clears it.
 

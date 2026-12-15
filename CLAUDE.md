@@ -21,13 +21,14 @@ Personal Go CLI that copies a stored password to the clipboard from a short code
 
 - Linux (including WSL) and Windows are supported; macOS is not.
 - Clipboard code is in `internal/clipboard`, one file per system (`clipboard_linux.go`, `clipboard_windows.go`, `clipboard_other.go`), each with its own `New`.
+- The background clearer is started by `internal/detach`, one file per system the same way (`setsid` on Linux, `DETACHED_PROCESS` on Windows).
 - Copies on Windows are kept out of Win+V history: native `user32.dll` calls on Windows, PowerShell inside WSL. Never use `clip.exe`.
 - `go test ./...` must pass on Linux and Windows without a real clipboard (fake clipboard, `t.TempDir()`).
 
 ## Code rules
 
-- Three packages: `main` (CLI), `internal/vault` (core) and `internal/clipboard`. No `utils` or `common` package.
-- `vault` and `clipboard` never print, prompt or exit. Only `main` prints to stderr and picks exit codes.
+- Four packages: `main` (CLI), `internal/vault` (core), `internal/clipboard` and `internal/detach`. No `utils` or `common` package.
+- `vault`, `clipboard` and `detach` never print, prompt or exit. Only `main` prints to stderr and picks exit codes.
 - Return errors, wrap with `%w`, lowercase error strings. Sentinel errors: `ErrNotFound`, `ErrDuplicateCode`, `ErrWrongPassword`, `ErrNoVault`.
 - No mutable globals. Interfaces are defined where they are consumed.
 - Dependencies: `filippo.io/age`, `golang.org/x/term`, `github.com/google/uuid`. Everything else stdlib.

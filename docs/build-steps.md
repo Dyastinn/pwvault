@@ -197,7 +197,7 @@ Goal: nothing leaks from the clipboard, a wrong entry can be removed, and a bad 
 Goal: change or fix an entry, change the master password, and use the username-first login flow.
 
 - [x] 6.1 `edit` command: arg splitting, prints the code and flags it got
-  - Do: `pwvault edit <code> [-p] [-n "notes"] [-t "tags"]`, with the flags before or after the code. Go's `flag` package stops reading flags at the first word that is not a flag, so first write a small helper that splits the code from the flags, and test it with the flags before and after the code. `--clear` reuses it in step 7. Use `fs.Visit` to learn which flags were actually given, so `-t ""` means clear the tags and leaving `-t` out means leave them alone. Print what it got and change nothing.
+  - Do: `pwvault edit <code> [-p] [-n "notes"] [-t "tags"]`, with the flags before or after the code. Go's `flag` package stops reading flags at the first word that is not a flag, so first write a small helper that splits the code from the flags, and test it with the flags before and after the code. `-l` reuses it in step 6.7. Use `fs.Visit` to learn which flags were actually given, so `-t ""` means clear the tags and leaving `-t` out means leave them alone. Print what it got and change nothing.
   - Why: the flag rules are the tricky part, so get them right before anything is saved.
   - Check: `edit gmail1 -t "a b" -p` prints the code, `tags: a b` and `password: yes`. `edit gmail1 -t ""` prints `tags: (cleared)`. `edit gmail1` with no flags prints that it has none.
 - [x] 6.2 `Vault.Update` (bumps `UpdatedAt`), with a test
@@ -235,33 +235,32 @@ Goal: the prompt returns right away and the clipboard still clears.
   - Do: on Windows and WSL, copy with a fixed PowerShell script instead of `clip.exe`. It marks the text with `CanIncludeInClipboardHistory = 0`, `CanUploadToCloudClipboard = 0` and `ExcludeClipboardContentFromMonitorProcessing`. The password still goes in on stdin. Clearing really empties the clipboard instead of copying empty text.
   - Why: Win+V clipboard history kept every password copied with `clip.exe`, even after the clear.
   - Check: copy a fake password. Ctrl+V pastes it, but Win+V does not list it. After the clear, no blank entry appears in Win+V either.
-- [ ] 7.3 Native Windows clipboard (no PowerShell)
+- [x] 7.3 Native Windows clipboard (no PowerShell)
   - Do: move the clipboard code into its own package, `internal/clipboard`. In `clipboard_windows.go` (Go builds it only for Windows), copy with the clipboard functions in `user32.dll` (`OpenClipboard`, `EmptyClipboard`, `SetClipboardData`), called through Go's `syscall` package. Set the same three history markers as 7.2. Read back with `GetClipboardData`. On Windows `clipboard.New` returns this one; WSL and Linux keep the programs from 7.2.
   - Why: starting PowerShell takes about 3 seconds. The Windows `.exe` can call the clipboard directly, which is almost instant.
   - Check: on Windows, `pwvault gmail1` copies in well under a second. Ctrl+V pastes it, Win+V does not list it, and the clear empties it. `go test ./...` still passes in WSL.
-- [ ] 7.4 Clearer logic: clear only if it still matches (tested with the fake)
-  - Do: `clearIfUnchanged(c, password)` reads the clipboard and clears it only if it equals the password. Table-driven test with the fake: still the password (cleared), something else (left alone), empty (left alone).
+- [x] 7.4 Clearer logic: clear only if it still matches (tested with the fake)
+  - Do: `clipboard.ClearIfUnchanged(c, password)` reads the clipboard and clears it only if it equals the password, or if the read fails. Table-driven test with the fake: still the password (cleared), something else (left alone), empty (left alone), read fails (cleared).
   - Why: this is the rule that matters most, and it is easy to get wrong, so it gets its own function and tests.
   - Check: the test table passes.
-- [ ] 7.5 Link the clearer into the blocking clear
-  - Do: `waitAndClear` ends with `clearIfUnchanged` instead of clearing blindly.
+- [x] 7.5 Link the clearer into the blocking clear
+  - Do: `WaitAndClear` ends with `ClearIfUnchanged` instead of clearing blindly.
   - Check: copy a password, copy other text during the wait, and the other text is still there afterwards. Without that, the password is gone.
-- [ ] 7.6 The hidden `__clear` command: reads the password from stdin, prints `would clear`
+- [x] 7.6 The hidden `__clear` command: reads the password from stdin, prints `would clear`
   - Do: `pwvault __clear <seconds>` reads the password from stdin (not an argument), waits, then prints `would clear`. It is not in the usage message.
   - Why: this is the program that will keep running after the terminal returns. Build it on its own first. The password comes in over stdin so it never shows in `ps`.
   - Check: `printf 'fake' | pwvault __clear 2` prints `would clear` after 2 seconds.
-- [ ] 7.7 Link `__clear` to the clearer and start it detached with `setsid`
-  - Do: after copying, `pwvault` runs itself with `exec.Command(os.Args[0], "__clear", seconds)`, writes the password to its stdin, sets `SysProcAttr{Setsid: true}` so it survives the terminal closing, and exits. On Windows there is no `setsid`: a `_windows.go` file starts it with `CreationFlags: DETACHED_PROCESS` instead. `__clear` calls `clearIfUnchanged`. The `-l` flow from 6.7 hands off the same way. Decide then whether the Ctrl+C handler from 5.1 is still needed in the main process.
+- [x] 7.7 Link `__clear` to the clearer and start it detached with `setsid`
+  - Do: after copying, `pwvault` runs itself with `exec.Command(os.Executable(), "__clear", seconds)`, writes the password to its stdin, sets `SysProcAttr{Setsid: true}` so it survives the terminal closing, and exits. On Windows there is no `setsid`: it uses `CreationFlags: DETACHED_PROCESS` instead. This lives in its own package, `internal/detach`, one file per system like `internal/clipboard`. `__clear` calls `clipboard.ClearIfUnchanged`. The `-l` flow from 6.7 hands off the same way. The Ctrl+C handler from 5.1 stays for the `-l` wait and for the fallback: if the clearer cannot start, `pwvault` waits and clears in the foreground as before.
   - Why: the prompt comes back immediately, and the clipboard still clears.
   - Check: `pwvault <code>` returns the prompt at once. After the wait the clipboard is empty. Close the terminal right after copying and it still empties.
-- [ ] 7.8 `config.json` with the 30-second default
+- [x] 7.8 `config.json` with the 30-second default
   - Do: `~/.pwvault/config.json` holds `{"clear_seconds": 30}`, loaded into a struct. A missing file gives the default of 30. A file that is broken, or a value of zero or less, is an error. Tests: default, value from the file, bad value.
   - Why: the wait time is a setting, not something to recompile for. It replaces the `clearAfter` constant.
   - Check: set it to 5, run `pwvault <code>`, and the clipboard clears after 5 seconds.
-- [ ] 7.9 `--clear N`
-  - Do: `pwvault <code> --clear 5` overrides the wait for one run. Reuse the helper from 6.1 that splits the code from the flags.
-  - Why: sometimes you want a longer or shorter wait without editing the config.
-  - Check: `pwvault gmail1 --clear 5` and `pwvault --clear 5 gmail1` both clear after 5 seconds.
+  - Also: the same file sets `login_seconds` (180, the `-l` wait) and `max_backups` (10, passed to `vault.Save`). A missing key keeps its default.
+- [x] 7.9 `--clear N` (dropped)
+  - Decided: no `--clear N` and no `--login N`. `clear_seconds` and `login_seconds` in `config.json` are enough.
 
 ---
 

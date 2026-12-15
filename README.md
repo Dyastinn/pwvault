@@ -14,23 +14,26 @@ No security expert has reviewed the code for flaws, and I am the only person who
 - [Getting started](#getting-started)
 - [Usage](#usage)
 - [Docs](#docs)
+- [Settings](#settings)
 - [Status](#status)
 
 ## How it works
 
 - Entries are stored in one file, `~/.pwvault/vault.age`, encrypted with [age](https://github.com/FiloSottile/age) using a master password.
 - The master password is asked on every command. Nothing is kept between runs.
-- The copied password is cleared from the clipboard after 30 seconds, or right away if you press Ctrl+C.
-- Every save keeps a copy of the previous vault in `~/.pwvault/backups/`, up to the last 10.
+- The copied password is cleared from the clipboard after 30 seconds (see [Settings](#settings)) by a background process, so the terminal is free right away. If you copied something else in the meantime, it is left alone.
+- Every save keeps a copy of the previous vault in `~/.pwvault/backups/`, up to the last 10 (see [Settings](#settings)).
 - On Windows, copied passwords are kept out of Win+V clipboard history and cloud sync.
 
 ## Supported systems
 
 | System | Status |
 | --- | --- |
-| Linux | Supported. Needs `wl-copy` (Wayland), or `xclip` or `xsel` (X11). Tested on Fedora with Wayland. |
+| Linux | Supported. Tested on Fedora with GNOME (Wayland). Needs `wl-copy` (Wayland), or `xclip` or `xsel` (X11). On Fedora: `sudo dnf install wl-clipboard`. |
 | Windows | Supported, as the Windows `.exe` (copies directly) or inside WSL (copies through PowerShell, slower). |
 | macOS | Not supported. There is no macOS build, and the clipboard code does not use `pbcopy`. |
+
+On Linux, copied passwords are not marked as secret, and this has not been tested with a clipboard history tool. GNOME has no clipboard history unless you add an extension such as Clipboard Indicator or GPaste; KDE's Klipper does keep one, so it could save copied passwords.
 
 On Windows the vault is `%USERPROFILE%\.pwvault\vault.age`. Inside WSL it is the Linux one, `~/.pwvault/vault.age`. They are separate files.
 
@@ -94,13 +97,24 @@ More examples are in [docs/commands.md](docs/commands.md).
 - [Build steps](docs/build-steps.md)
 - [Commands](docs/commands.md)
 
+## Settings
+
+`~/.pwvault/config.json` is optional. Leave out any key to keep its default.
+
+| Key | Default | What it sets |
+| --- | --- | --- |
+| `clear_seconds` | 30 | How long the password stays on the clipboard. |
+| `login_seconds` | 180 | How long `-l` waits for Enter before it clears the username. |
+| `max_backups` | 10 | How many backups of the vault are kept. |
+
+```json
+{"clear_seconds": 10, "login_seconds": 60, "max_backups": 5}
+```
+
+A value of 0 or less, a broken file, or an unknown key is an error, shown before the master password is asked. On Windows the file is `%USERPROFILE%\.pwvault\config.json`.
+
 ## Status
 
-Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, and backups all work.
-
-Not built yet:
-
-- a config file and `--clear N` to change the 30 seconds
-- clearing in the background, so the terminal is not blocked while it waits
+Usable: `init`, `add`, `ls`, copying a password, `-l`, `edit`, `rm`, `passwd`, backups, the background clear and `config.json` all work.
 
 See the build steps for progress.

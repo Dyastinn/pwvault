@@ -84,8 +84,8 @@ The saved key names match the Go field names exactly. Renaming a field later wou
 | File                          | Holds                                          | Encrypted |
 | ----------------------------- | ---------------------------------------------- | --------- |
 | `~/.pwvault/vault.age`        | All entries                                    | yes       |
-| `~/.pwvault/config.json`      | Settings, e.g. `{"clear_seconds": 30}`         | no (no secrets) |
-| `~/.pwvault/backups/`         | Last 10 copies of `vault.age`, one per save    | yes       |
+| `~/.pwvault/config.json`      | Settings: `clear_seconds`, `login_seconds`, `max_backups` | no (no secrets) |
+| `~/.pwvault/backups/`         | Last 10 copies of `vault.age` (`max_backups`)  | yes       |
 
 ---
 
@@ -189,9 +189,7 @@ Is the clipboard still your password?
 ```
 
 **Change the timer:**
-- Always: set `clear_seconds` in `config.json`.
-- One command: `pwvault gmail1 --clear 10`.
-- Ctrl+C after copying also clears the clipboard before exiting.
+- Set `clear_seconds` in `config.json`. There is no per-command flag.
 
 ### Username first: `pwvault gmail1 -l` or `--login`
 
