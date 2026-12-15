@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 
 	"github.com/Dyastinn/pwvault/internal/clipboard"
 	"github.com/Dyastinn/pwvault/internal/detach"
+	"github.com/Dyastinn/pwvault/internal/install"
 	"github.com/Dyastinn/pwvault/internal/vault"
 )
 
@@ -42,6 +44,8 @@ const usage = `usage: pwvault <command>
                                   change the password, notes or tags
   pwvault passwd                  change the master password
   pwvault reset                   delete all the data including backups
+  pwvault install                 copy pwvault to its folder and put it on the PATH
+  pwvault uninstall               take pwvault off the PATH; the vault stays
   pwvault help                    shows help (also -h, --help)
 `
 
@@ -69,6 +73,10 @@ func run(args []string) error {
 		return cmdPasswd(args[1:])
 	case "reset":
 		return cmdReset()
+	case "install":
+		return cmdInstall(args[1:])
+	case "uninstall":
+		return cmdUninstall(args[1:])
 	case "__clear": // hidden: the background clearer, not in usage
 		return cmdClear(args[1:])
 	default:
@@ -114,6 +122,21 @@ type editRequest struct {
 	Password bool
 	Notes    *string
 	Tags     *string
+}
+
+// parseInterspersed parses args with fs and returns the non-flag words, so flags may come before or after them.
+func parseInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
+	var words []string
+	for {
+		if err := fs.Parse(args); err != nil {
+			return nil, err
+		}
+		if fs.NArg() == 0 {
+			return words, nil
+		}
+		words = append(words, fs.Arg(0))
+		args = fs.Args()[1:]
+	}
 }
 
 // parseEdit reads the code and flags of `pwvault edit`, in any order.
@@ -557,5 +580,71 @@ func cmdReset() error {
 		return err
 	}
 	fmt.Fprintln(os.Stderr, "vault reset; run pwvault init to create a new one")
+	return nil
+}
+
+// cmdInstall copies this program into the install folder and puts that folder on the PATH.
+func cmdInstall(args []string) error {
+	if len(args) != 0 {
+		return errors.New("usage: pwvault install")
+	}
+	dir, err := install.Dir()
+	if err != nil {
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	target, err := install.Copy(exe, dir)
+	if err != nil {
+		return fmt.Errorf("install to %s: %w", dir, err)
+	}
+	fmt.Fprintln(os.Stderr, "installed", target)
+
+	added, err := install.AddToPath(dir)
+	if err != nil {
+		return fmt.Errorf("add %s to the PATH: %w", dir, err)
+	}
+	switch {
+	case added:
+		fmt.Fprintf(os.Stderr, "added %s to your PATH: open a new terminal and type `pwvault help`\n", dir)
+	case !install.OnPath(dir):
+		fmt.Fprintf(os.Stderr, "%s is not on your PATH yet: add it, or open a new terminal if you just did\n", dir)
+	default:
+		fmt.Fprintln(os.Stderr, "type `pwvault help` to start")
+	}
+	return nil
+}
+
+// cmdUninstall takes the install folder off the PATH and deletes the program; the vault is never touched.
+func cmdUninstall(args []string) error {
+	if len(args) != 0 {
+		return errors.New("usage: pwvault uninstall")
+	}
+	dir, err := install.Dir()
+	if err != nil {
+		return err
+	}
+	removed, err := install.RemoveFromPath(dir)
+	if err != nil {
+		return fmt.Errorf("remove %s from the PATH: %w", dir, err)
+	}
+	if removed {
+		fmt.Fprintln(os.Stderr, "removed", dir, "from your PATH")
+	}
+	leftover, err := install.Remove(dir)
+	if err != nil {
+		return fmt.Errorf("delete pwvault from %s: %w", dir, err)
+	}
+	if leftover != "" {
+		fmt.Fprintf(os.Stderr, "pwvault is still running, so it was renamed to %s: delete it once this window is closed\n", leftover)
+	} else {
+		fmt.Fprintln(os.Stderr, "deleted pwvault from", dir)
+	}
+	vaultPath, err := vault.DefaultPath()
+	if err == nil {
+		fmt.Fprintln(os.Stderr, "your vault was not touched:", filepath.Dir(vaultPath), "(`pwvault reset` deletes it)")
+	}
 	return nil
 }
